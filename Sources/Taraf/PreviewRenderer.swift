@@ -12,7 +12,7 @@ enum PreviewRenderer {
             vm.notchSize = CGSize(width: 185, height: 32)
             vm.previewName = "Nader"
             let np = NowPlayingService()
-            np.setPreview(title: "Midnight in Beirut", artist: "Nova Lane", app: "com.anghami.anghami",
+            np.setPreview(title: "Midnight in Beirut", artist: "Nova Lane", app: "com.apple.Music",
                           artwork: sampleArtwork(), duration: 214, position: 83)
             let cal = CalendarService()
             let now = Date()
@@ -34,11 +34,11 @@ enum PreviewRenderer {
             let clips = ClipboardStore()
             clips.setPreview([
                 ("https://github.com/nadermasri/taraf", "com.apple.Safari"),
-                ("Meeting moved to 4pm, same link", "com.tinyspeck.slackmacgap"),
+                ("Meeting moved to 4pm, same link", "com.apple.MobileSMS"),
                 ("brew install --cask nadermasri/taraf/taraf", "com.apple.Terminal"),
                 ("func expand() { withAnimation(.spring) { … } }", "com.apple.dt.Xcode"),
                 ("Hamra St, Beirut", "com.apple.Maps"),
-                ("Thanks! See you tomorrow", "net.whatsapp.WhatsApp"),
+                ("Thanks! See you tomorrow", "com.apple.mail"),
             ])
             return (vm, np, cal, todos, clips, BatteryService())
         }
