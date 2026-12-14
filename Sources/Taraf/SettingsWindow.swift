@@ -121,6 +121,11 @@ struct SettingsView: View {
                 Toggle("Check for updates automatically", isOn: $updater.automaticallyChecks)
                 Button("Check for Updates Now") { updater.checkForUpdates() }
                 LabeledContent("License", value: "Free and open source (\(AppInfo.license))")
+                Button("Open-source licenses") {
+                    if let url = Bundle.main.url(forResource: "ThirdPartyNotices", withExtension: "txt") {
+                        NSWorkspace.shared.open(url)
+                    }
+                }
                 Link(destination: AppInfo.githubURL) {
                     HStack {
                         Image(systemName: "chevron.left.forwardslash.chevron.right")

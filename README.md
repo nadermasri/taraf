@@ -131,6 +131,10 @@ The app is written to `build/Taraf.app`. Other useful commands:
 | `swift Tools/make_icon.swift .` | Redraw the app icon |
 | `build/Taraf.app/Contents/MacOS/Taraf --render-previews docs/images` | Re-render the screenshots in this README |
 
+## Acknowledgements
+
+Taraf uses [Sparkle](https://sparkle-project.org) for updates (MIT license). See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
 ## License
 
 Taraf is free software, released under the [GNU General Public License v3.0](LICENSE). You're free to use, study, change and share it. If you share a changed version, it has to stay open source under the same license.
