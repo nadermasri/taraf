@@ -1,5 +1,4 @@
 import AppKit
-import ServiceManagement
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var controller: NotchController?
@@ -7,7 +6,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         controller = NotchController()
+        _ = Updater.shared
         setupStatusItem()
+        if let controller { OnboardingWindowController.shared.showIfNeeded(calendar: controller.calendar) }
 
         NotificationCenter.default.addObserver(
             self,
@@ -15,6 +16,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             name: NSApplication.didChangeScreenParametersNotification,
             object: nil
         )
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        controller?.nowPlaying.stop()
     }
 
     @objc private func screensChanged() {
@@ -26,65 +31,68 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func setupStatusItem() {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         item.button?.image = NSImage(systemSymbolName: "sparkle", accessibilityDescription: "Taraf")
-        statusItem = item
-        rebuildMenu()
-    }
 
-    private func rebuildMenu() {
         let menu = NSMenu()
-
         let header = NSMenuItem(title: "Taraf", action: nil, keyEquivalent: "")
         header.isEnabled = false
         menu.addItem(header)
         menu.addItem(.separator())
 
-        let login = NSMenuItem(title: "Launch at Login", action: #selector(toggleLaunchAtLogin), keyEquivalent: "")
-        login.target = self
-        login.state = SMAppService.mainApp.status == .enabled ? .on : .off
-        menu.addItem(login)
+        let about = NSMenuItem(title: "About Taraf", action: #selector(openAbout), keyEquivalent: "")
+        about.target = self
+        menu.addItem(about)
 
-        let haptics = NSMenuItem(title: "Haptic Feedback", action: #selector(toggleHaptics), keyEquivalent: "")
-        haptics.target = self
-        haptics.state = Settings.hapticsEnabled ? .on : .off
-        menu.addItem(haptics)
+        let welcome = NSMenuItem(title: "Show Welcome Guide", action: #selector(openWelcome), keyEquivalent: "")
+        welcome.target = self
+        menu.addItem(welcome)
+
+        let updates = NSMenuItem(title: "Check for Updates…", action: #selector(checkForUpdates), keyEquivalent: "")
+        updates.target = self
+        menu.addItem(updates)
+
+        let settings = NSMenuItem(title: "Settings…", action: #selector(openSettings), keyEquivalent: ",")
+        settings.target = self
+        menu.addItem(settings)
 
         menu.addItem(.separator())
         let quit = NSMenuItem(title: "Quit Taraf", action: #selector(quit), keyEquivalent: "q")
         quit.target = self
         menu.addItem(quit)
 
-        statusItem?.menu = menu
+        item.menu = menu
+        statusItem = item
     }
 
-    @objc private func toggleLaunchAtLogin() {
-        do {
-            if SMAppService.mainApp.status == .enabled {
-                try SMAppService.mainApp.unregister()
-            } else {
-                try SMAppService.mainApp.register()
-            }
-        } catch {
-            let alert = NSAlert()
-            alert.messageText = "Couldn't change Launch at Login"
-            alert.informativeText = error.localizedDescription
-            alert.runModal()
-        }
-        rebuildMenu()
+    @objc private func openWelcome() {
+        if let controller { OnboardingWindowController.shared.show(calendar: controller.calendar) }
     }
 
-    @objc private func toggleHaptics() {
-        Settings.hapticsEnabled.toggle()
-        rebuildMenu()
+    @objc private func checkForUpdates() {
+        Updater.shared.checkForUpdates()
+    }
+
+    @objc private func openSettings() {
+        SettingsWindowController.shared.show()
+    }
+
+    @objc private func openAbout() {
+        let credits = NSMutableAttributedString(
+            string: "Developed by \(AppInfo.developer)\n",
+            attributes: [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: NSColor.labelColor])
+        credits.append(NSAttributedString(
+            string: AppInfo.githubLabel,
+            attributes: [.font: NSFont.systemFont(ofSize: 11), .link: AppInfo.githubURL]))
+        credits.append(NSAttributedString(
+            string: "\nFree software under the \(AppInfo.license) license.",
+            attributes: [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: NSColor.secondaryLabelColor]))
+        NSApp.activate(ignoringOtherApps: true)
+        NSApp.orderFrontStandardAboutPanel(options: [
+            .credits: credits,
+            .init(rawValue: "Copyright"): "Copyright © 2026 \(AppInfo.developer)",
+        ])
     }
 
     @objc private func quit() {
         NSApp.terminate(nil)
-    }
-}
-
-enum Settings {
-    static var hapticsEnabled: Bool {
-        get { UserDefaults.standard.object(forKey: "haptics") as? Bool ?? true }
-        set { UserDefaults.standard.set(newValue, forKey: "haptics") }
     }
 }

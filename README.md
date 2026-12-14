@@ -1,0 +1,138 @@
+<div align="center">
+
+<img src="docs/images/icon.png" width="128" alt="Taraf icon">
+
+# Taraf
+
+**Your MacBook notch, but useful.**
+
+Move your mouse up to the notch and it opens into a small panel with your music, calendar, to-dos, clipboard and files.
+
+*Taraf (طرف) means "edge" in Arabic.*
+
+[![macOS 14+](https://img.shields.io/badge/macOS-14%2B-black?logo=apple)](#install)
+[![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-8b5cf6)](LICENSE)
+[![Latest release](https://img.shields.io/github/v/release/nadermasri/taraf?color=ec4899)](https://github.com/nadermasri/taraf/releases/latest)
+
+<img src="docs/images/home.png" width="860" alt="Taraf open, showing the song playing and the clock">
+
+</div>
+
+## Features
+
+### 🎵 Now Playing, from any app
+Anghami, Spotify, Apple Music, YouTube in a browser and most other players. Album art, a live progress bar, and play / pause / skip. The panel's accent colour matches the album cover.
+
+While music plays, the closed notch shows the cover and moving equalizer bars:
+
+<img src="docs/images/closed-music.png" width="560" alt="Closed notch with album art and equalizer bars">
+
+### 📅 Today: calendar and to-dos
+Your next meetings from the Calendar app (iCloud, Google, Outlook…), with a **Join** button for Zoom, Meet, Teams and Webex links. A quick to-do list sits next to it. Ten minutes before a meeting, the notch starts counting down.
+
+<img src="docs/images/today.png" width="860" alt="Today tab with events and to-dos">
+
+### 📋 Clipboard history
+The last 30 things you copied. Click one to copy it again. Passwords from password managers are skipped, and nothing is saved to disk.
+
+<img src="docs/images/clipboard.png" width="860" alt="Clipboard tab">
+
+### ✨ Pop-ups from the notch
+
+| Volume & brightness | Charging | Headphones |
+|:---:|:---:|:---:|
+| <img src="docs/images/volume.png" width="280" alt="Volume HUD"> | <img src="docs/images/charging.png" width="280" alt="Charging"> | <img src="docs/images/airpods.png" width="280" alt="AirPods connected"> |
+| Replaces the macOS pop-up (optional) | Plugged in, unplugged, low battery | AirPods & Beats with battery levels |
+
+### And more
+- **Shelf**: drop files on the notch to keep them handy, drag them back out, or AirDrop them.
+- **Mirror**: a quick camera check before calls. The camera only runs while the tab is open.
+- **Swipe** sideways with two fingers on the open notch to switch tabs.
+- **Settings**: accent colour, hover delay, which tabs to show, and every pop-up can be switched off.
+- **Updates itself** when a new version is released.
+- Works on Macs **without a notch** too: Taraf draws a small one in the menu bar.
+
+## Install
+
+### Homebrew
+
+```bash
+brew install --cask nadermasri/taraf/taraf
+```
+
+### Or download
+
+1. Download **Taraf-x.y.z.zip** from the [latest release](https://github.com/nadermasri/taraf/releases/latest).
+2. Unzip it and drag **Taraf** into your **Applications** folder.
+3. Open it (see the next section the first time).
+
+### First launch
+
+Taraf is free and open source and isn't yet notarized by Apple, so the first time you open it, macOS shows **"Apple could not verify Taraf…"**. To open it:
+
+1. Click **Done** on that message.
+2. Open **System Settings → Privacy & Security**.
+3. Scroll down to Security and click **Open Anyway** next to Taraf, then confirm.
+
+You only do this once. Updates install from inside the app and open normally.
+
+<details>
+<summary>Prefer the Terminal?</summary>
+
+```bash
+xattr -dr com.apple.quarantine /Applications/Taraf.app
+```
+
+</details>
+
+### Permissions
+
+A short welcome guide walks you through these on first launch. All are optional, and macOS remembers them across updates.
+
+| Permission | Used for | Asked when |
+|---|---|---|
+| Calendar | Showing your events and the meeting countdown | You click **Show my calendar** |
+| Camera | The Mirror tab | You open the Mirror tab |
+| Bluetooth | Noticing when headphones connect | Taraf first starts |
+| Accessibility | Taking over the volume & brightness keys | You turn on the volume & brightness pop-up |
+
+## Using Taraf
+
+- **Open it**: move the mouse to the top of the screen, onto the notch.
+- **Switch tabs**: click the icons on the left, or swipe sideways with two fingers.
+- **Keep a file**: drag it onto the notch, and it lands on the Shelf.
+- **Add a to-do**: type in the Today tab and press Return. Click anywhere else, or press Esc, to close.
+- **Settings**: the gear in the open notch, or the ✦ icon in the menu bar → Settings… (⌘,).
+
+## Privacy
+
+Taraf runs entirely on your Mac. No accounts, no analytics. The only network requests are:
+- looking up missing album covers and song lengths in the public iTunes catalogue (song title and artist only; you can turn this off in Settings), and
+- checking GitHub for updates.
+
+Clipboard history is kept in memory only, and anything a password manager marks as secret is ignored.
+
+## Build from source
+
+Requires macOS 14+ and the Xcode command line tools.
+
+```bash
+git clone https://github.com/nadermasri/taraf.git
+cd taraf
+./build.sh --run
+```
+
+The app is written to `build/Taraf.app`. Other useful commands:
+
+| Command | What it does |
+|---|---|
+| `./build.sh --run` | Build and launch |
+| `./release.sh` | Build the release zip, update feed (`appcast.xml`) and Homebrew cask |
+| `swift Tools/make_icon.swift .` | Redraw the app icon |
+| `build/Taraf.app/Contents/MacOS/Taraf --render-previews docs/images` | Re-render the screenshots in this README |
+
+## License
+
+Taraf is free software, released under the [GNU General Public License v3.0](LICENSE). You're free to use, study, change and share it. If you share a changed version, it has to stay open source under the same license.
+
+Made with care by **Nader Al Masri** · [github.com/nadermasri](https://github.com/nadermasri)

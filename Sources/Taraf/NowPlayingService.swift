@@ -1,197 +1,218 @@
 import AppKit
 import SwiftUI
+import Combine
 
-/// Reads what's playing in Apple Music or Spotify through AppleScript.
-/// Only talks to a player that's already running, so it never launches one.
+/// What's playing anywhere on the Mac: Anghami, Spotify, Music, a browser tab…
 final class NowPlayingService: ObservableObject {
-    enum Player: String {
-        case music = "Music"
-        case spotify = "Spotify"
-
-        var bundleID: String {
-            switch self {
-            case .music: return "com.apple.Music"
-            case .spotify: return "com.spotify.client"
-            }
-        }
-    }
-
-    @Published private(set) var player: Player?
+    @Published private(set) var appBundleID: String?
     @Published private(set) var title = ""
     @Published private(set) var artist = ""
     @Published private(set) var album = ""
     @Published private(set) var isPlaying = false
     @Published private(set) var duration: Double = 0
     @Published private(set) var artwork: NSImage?
-    @Published private(set) var accent: Color = .notchAccent
+    @Published private(set) var albumAccent: Color = AppSettings.AccentStyle.violet.color
 
+    private let settings = AppSettings.shared
+    private let bridge = MediaRemoteBridge()
     private var position: Double = 0
     private var positionStamp = Date()
     private var trackKey = ""
-    private var timer: Timer?
-    private var scripts: [String: NSAppleScript] = [:]
+    private var artworkIsFromPlayer = false
+    private var emptyCount = 0
+    private var ignorePlayStateUntil = Date.distantPast
+    private var artworkCache: [String: NSImage] = [:]
+    /// Song lengths from the iTunes lookup, for players (Anghami) that report 0.
+    private var durationCache: [String: Double] = [:]
+    private var cancellables = Set<AnyCancellable>()
 
     var hasTrack: Bool { !title.isEmpty }
-    var showsLiveActivity: Bool { isPlaying && hasTrack }
+    var showsLiveActivity: Bool { settings.showLiveActivity && isPlaying && hasTrack }
+
+    /// The accent used everywhere in the UI.
+    var accent: Color {
+        settings.accentStyle == .albumArt ? albumAccent : settings.accentStyle.color
+    }
+
+    var appName: String? {
+        guard let id = appBundleID,
+              let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) else { return nil }
+        return FileManager.default.displayName(atPath: url.path).replacingOccurrences(of: ".app", with: "")
+    }
+
+    var appIcon: NSImage? {
+        guard let id = appBundleID,
+              let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) else { return nil }
+        return NSWorkspace.shared.icon(forFile: url.path)
+    }
 
     init() {
-        timer = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: true) { [weak self] _ in
-            self?.refresh()
-        }
-        refresh()
+        // Redraw when accent or live-activity settings change.
+        settings.objectWillChange
+            .sink { [weak self] in self?.objectWillChange.send() }
+            .store(in: &cancellables)
+
+        bridge.onUpdate = { [weak self] in self?.apply($0) }
+        bridge.start()
     }
+
+    deinit { bridge.stop() }
+
+    func stop() { bridge.stop() }
 
     func currentPosition(at date: Date) -> Double {
         let p = position + (isPlaying ? date.timeIntervalSince(positionStamp) : 0)
-        return min(max(p, 0), max(duration, 0))
+        return duration > 0 ? min(max(p, 0), duration) : max(p, 0)
     }
 
-    // MARK: - Polling
+    // MARK: - Updates
 
-    func refresh() {
-        let running = Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier))
-        var paused: (Player, [String])?
+    private func apply(_ s: MediaRemoteBridge.Snapshot) {
+        guard let t = s.title, !t.isEmpty else {
+            // Players briefly report nothing between songs; don't flicker.
+            emptyCount += 1
+            if emptyCount >= 3 { clear() }
+            return
+        }
+        emptyCount = 0
 
-        for candidate in [Player.spotify, Player.music] where running.contains(candidate.bundleID) {
-            guard let fields = query(candidate) else { continue }
-            if fields[0] == "playing" {
-                apply(candidate, fields)
-                return
-            }
-            if paused == nil || candidate == player { paused = (candidate, fields) }
+        let key = "\(s.bundle ?? "")|\(t)|\(s.artist ?? "")"
+        let newTrack = key != trackKey
+
+        appBundleID = s.bundle
+        title = t
+        artist = s.artist ?? ""
+        album = s.album ?? ""
+        if let d = s.duration, d > 0 { duration = d } else { duration = durationCache[key] ?? 0 }
+        if Date() >= ignorePlayStateUntil || newTrack {
+            isPlaying = s.playing
+        }
+        if let e = s.elapsed, newTrack || abs(e - currentPosition(at: Date())) > 1.5 || !isPlaying {
+            position = e
+            positionStamp = Date()
         }
 
-        if let paused {
-            apply(paused.0, paused.1)
-        } else {
-            clear()
-        }
-    }
-
-    private func query(_ p: Player) -> [String]? {
-        let source: String
-        switch p {
-        case .music:
-            source = """
-            tell application "Music"
-                if player state is stopped then return "stopped"
-                set t to current track
-                return (player state as string) & "|#|" & (name of t) & "|#|" & (artist of t) & "|#|" & (album of t) & "|#|" & (duration of t) & "|#|" & (player position) & "|#|"
-            end tell
-            """
-        case .spotify:
-            source = """
-            tell application "Spotify"
-                if player state is stopped then return "stopped"
-                set t to current track
-                return (player state as string) & "|#|" & (name of t) & "|#|" & (artist of t) & "|#|" & (album of t) & "|#|" & ((duration of t) / 1000) & "|#|" & (player position) & "|#|" & (artwork url of t)
-            end tell
-            """
-        }
-        guard let out = run(source, key: "query-\(p.rawValue)") else { return nil }
-        let fields = out.components(separatedBy: "|#|")
-        return fields.count >= 7 ? fields : nil
-    }
-
-    private func apply(_ p: Player, _ f: [String]) {
-        let number: (String) -> Double = { Double($0.replacingOccurrences(of: ",", with: ".")) ?? 0 }
-        let key = "\(p.rawValue)|\(f[1])|\(f[2])|\(f[3])"
-
-        player = p
-        isPlaying = f[0] == "playing"
-        title = f[1]
-        artist = f[2]
-        album = f[3]
-        duration = number(f[4])
-        position = number(f[5])
-        positionStamp = Date()
-
-        if key != trackKey {
+        if newTrack {
             trackKey = key
-            loadArtwork(for: p, url: f[6])
+            artworkIsFromPlayer = false
+            if let cached = artworkCache[key] {
+                setArtwork(cached)
+            } else {
+                setArtwork(nil)
+                if s.artwork == nil || duration <= 0 { lookUp(key: key, title: t, artist: artist) }
+            }
+        }
+
+        if let b64 = s.artwork, !artworkIsFromPlayer,
+           let data = Data(base64Encoded: b64), let image = NSImage(data: data) {
+            artworkIsFromPlayer = true
+            artworkCache[key] = image
+            setArtwork(image)
         }
     }
 
     private func clear() {
-        guard player != nil || hasTrack else { return }
-        player = nil
+        guard hasTrack || appBundleID != nil else { return }
+        appBundleID = nil
         title = ""
         artist = ""
         album = ""
         isPlaying = false
         duration = 0
         position = 0
-        artwork = nil
-        accent = .notchAccent
         trackKey = ""
-    }
-
-    private func loadArtwork(for p: Player, url: String) {
-        switch p {
-        case .spotify:
-            guard let u = URL(string: url) else { setArtwork(nil); return }
-            URLSession.shared.dataTask(with: u) { [weak self] data, _, _ in
-                let image = data.flatMap(NSImage.init(data:))
-                DispatchQueue.main.async { self?.setArtwork(image) }
-            }.resume()
-        case .music:
-            let script = NSAppleScript(source: "tell application \"Music\" to get raw data of artwork 1 of current track")
-            var error: NSDictionary?
-            let result = script?.executeAndReturnError(&error)
-            setArtwork(result.flatMap { NSImage(data: $0.data) })
-        }
+        setArtwork(nil)
     }
 
     private func setArtwork(_ image: NSImage?) {
         withAnimation(.easeInOut(duration: 0.3)) {
             artwork = image
-            accent = image?.vibrantAverageColor.map(Color.init(nsColor:)) ?? .notchAccent
+            albumAccent = image?.vibrantAverageColor.map(Color.init(nsColor:)) ?? AppSettings.AccentStyle.violet.color
         }
+    }
+
+    /// Anghami doesn't share cover art or song length with macOS, so find them in the iTunes catalogue.
+    private func lookUp(key: String, title: String, artist: String) {
+        guard settings.fetchArtworkOnline else { return }
+        var comps = URLComponents(string: "https://itunes.apple.com/search")!
+        comps.queryItems = [
+            URLQueryItem(name: "term", value: "\(artist) \(title)"),
+            URLQueryItem(name: "entity", value: "song"),
+            URLQueryItem(name: "limit", value: "1"),
+        ]
+        guard let url = comps.url else { return }
+
+        struct Response: Decodable {
+            struct Item: Decodable { let artworkUrl100: String?; let trackTimeMillis: Double? }
+            let results: [Item]
+        }
+
+        URLSession.shared.dataTask(with: url) { [weak self] data, _, _ in
+            guard let data,
+                  let res = try? JSONDecoder().decode(Response.self, from: data),
+                  let first = res.results.first else { return }
+            if let ms = first.trackTimeMillis, ms > 0 {
+                DispatchQueue.main.async {
+                    guard let self else { return }
+                    self.durationCache[key] = ms / 1000
+                    if self.trackKey == key && self.duration <= 0 { self.duration = ms / 1000 }
+                }
+            }
+            guard !(self?.artworkIsFromPlayer ?? true),
+                  let small = first.artworkUrl100,
+                  let big = URL(string: small.replacingOccurrences(of: "100x100bb", with: "600x600bb")) else { return }
+            URLSession.shared.dataTask(with: big) { data, _, _ in
+                guard let data, let image = NSImage(data: data) else { return }
+                DispatchQueue.main.async {
+                    guard let self else { return }
+                    self.artworkCache[key] = image
+                    if self.trackKey == key && !self.artworkIsFromPlayer { self.setArtwork(image) }
+                }
+            }.resume()
+        }.resume()
+    }
+
+    /// Fills in sample data (used to render README screenshots).
+    func setPreview(title: String, artist: String, app: String, artwork: NSImage, duration: Double, position: Double) {
+        bridge.stop()
+        appBundleID = app
+        self.title = title
+        self.artist = artist
+        isPlaying = true
+        self.duration = duration
+        self.position = position
+        positionStamp = Date()
+        self.artwork = artwork
+        albumAccent = artwork.vibrantAverageColor.map(Color.init(nsColor:)) ?? .notchAccent
     }
 
     // MARK: - Controls
 
-    func playPause() { send("playpause") }
-    func next() { send("next track") }
-    func previous() { send("previous track") }
-
-    private func send(_ command: String) {
-        guard let player else { return }
-        _ = run("tell application \"\(player.rawValue)\" to \(command)", key: "\(player.rawValue)-\(command)")
-        if command == "playpause" {
-            // Feel instant; the next poll confirms.
-            position = currentPosition(at: Date())
-            positionStamp = Date()
-            isPlaying.toggle()
-        }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in self?.refresh() }
+    func playPause() {
+        bridge.send(.togglePlayPause)
+        position = currentPosition(at: Date())
+        positionStamp = Date()
+        isPlaying.toggle()
+        ignorePlayStateUntil = Date().addingTimeInterval(1.5)
     }
 
+    func next() { bridge.send(.next) }
+    func previous() { bridge.send(.previous) }
+
+    /// Brings the current player forward, or opens a music app if nothing is playing.
     func openPlayer() {
-        let id = (player ?? .music).bundleID
-        if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) {
-            NSWorkspace.shared.openApplication(at: url, configuration: .init())
+        let candidates = [appBundleID, "com.anghami.anghami", "com.spotify.client", "com.apple.Music"].compactMap { $0 }
+        for id in candidates {
+            if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) {
+                NSWorkspace.shared.openApplication(at: url, configuration: .init())
+                return
+            }
         }
-    }
-
-    private func run(_ source: String, key: String) -> String? {
-        let script: NSAppleScript
-        if let cached = scripts[key] {
-            script = cached
-        } else {
-            guard let s = NSAppleScript(source: source) else { return nil }
-            scripts[key] = s
-            script = s
-        }
-        var error: NSDictionary?
-        let result = script.executeAndReturnError(&error)
-        if error != nil { return nil }
-        return result.stringValue
     }
 }
 
 extension Color {
-    static let notchAccent = Color(red: 0.58, green: 0.47, blue: 1.0)
+    static let notchAccent = AppSettings.AccentStyle.violet.color
 }
 
 extension NSImage {

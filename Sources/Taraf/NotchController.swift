@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 
 /// A borderless, transparent panel that floats above the menu bar.
@@ -20,6 +21,8 @@ final class NotchPanel: NSPanel {
         isReleasedWhenClosed = false
         ignoresMouseEvents = true
         acceptsMouseMovedEvents = true
+        // Take the keyboard only when a text field is clicked.
+        becomesKeyOnlyIfNeeded = true
     }
 
     override var canBecomeKey: Bool { true }
@@ -37,6 +40,13 @@ final class NotchController {
     let nowPlaying = NowPlayingService()
     let battery = BatteryService()
     let shelf = ShelfStore()
+    let settings = AppSettings.shared
+    let calendar = CalendarService()
+    let todos = TodoStore()
+    let clipboard = ClipboardStore()
+    let mediaKeys = MediaKeyService()
+    let bluetooth = BluetoothService()
+    private var settingsObserver: Any?
 
     private let panel = NotchPanel()
     private var screen: NSScreen = NotchController.notchScreen()
@@ -54,6 +64,10 @@ final class NotchController {
             .environmentObject(nowPlaying)
             .environmentObject(battery)
             .environmentObject(shelf)
+            .environmentObject(settings)
+            .environmentObject(calendar)
+            .environmentObject(todos)
+            .environmentObject(clipboard)
 
         let host = NSHostingView(rootView: root)
         host.sizingOptions = []
@@ -62,6 +76,39 @@ final class NotchController {
         reposition()
         panel.orderFrontRegardless()
         startMonitoring()
+        startActivities()
+    }
+
+    // MARK: - Pop-ups
+
+    private func startActivities() {
+        battery.onEvent = { [weak self] event in
+            guard let self, self.settings.chargingAlerts else { return }
+            switch event {
+            case .pluggedIn(let level): self.vm.show(.charging(level: level, pluggedIn: true), for: 3)
+            case .unplugged(let level): self.vm.show(.charging(level: level, pluggedIn: false), for: 2)
+            case .low(let level): self.vm.show(.lowBattery(level: level), for: 4)
+            }
+        }
+
+        mediaKeys.onVolume = { [weak self] level, muted in self?.vm.show(.volume(level: level, muted: muted)) }
+        mediaKeys.onBrightness = { [weak self] level in self?.vm.show(.brightness(level: level)) }
+        if settings.replaceSystemHUD { mediaKeys.enable(prompt: false) }
+
+        bluetooth.onDevice = { [weak self] device in
+            guard let self, self.settings.deviceAlerts else { return }
+            self.vm.show(.device(device), for: device.connected ? 5 : 2.5)
+        }
+        bluetooth.onBatteryUpdate = { [weak self] device in
+            guard let self, case .device(let shown)? = self.vm.activity, shown.name == device.name else { return }
+            self.vm.update(.device(device))
+        }
+        bluetooth.start()
+
+        // Turn the volume/brightness takeover on or off when the setting changes.
+        settingsObserver = settings.$replaceSystemHUD.dropFirst().sink { [weak self] on in
+            if on { self?.mediaKeys.enable(prompt: true) } else { self?.mediaKeys.disable() }
+        }
     }
 
     static func notchScreen() -> NSScreen {
@@ -103,10 +150,64 @@ final class NotchController {
         if let global = NSEvent.addGlobalMonitorForEvents(matching: mask, handler: { [weak self] _ in
             self?.handleMouse()
         }) { monitors.append(global) }
+
+        // A click anywhere else closes the notch (useful after typing a to-do).
+        if let click = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown], handler: { [weak self] _ in
+            guard let self, self.vm.isExpanded, !self.activeRect().contains(NSEvent.mouseLocation) else { return }
+            self.collapse()
+        }) { monitors.append(click) }
+
+        // Escape closes it too, while it has keyboard focus.
+        if let esc = NSEvent.addLocalMonitorForEvents(matching: .keyDown, handler: { [weak self] event in
+            guard let self, event.keyCode == 53, self.vm.isExpanded, !self.vm.isEditing else { return event }
+            self.collapse()
+            return nil
+        }) { monitors.append(esc) }
         if let local = NSEvent.addLocalMonitorForEvents(matching: mask, handler: { [weak self] event in
             self?.handleMouse()
             return event
         }) { monitors.append(local) }
+
+        // Two-finger horizontal swipe on the open notch switches tabs.
+        if let scroll = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel, handler: { [weak self] event in
+            guard let self else { return event }
+            return self.handleScroll(event) ? nil : event
+        }) { monitors.append(scroll) }
+    }
+
+    private var swipeAccumulator: CGFloat = 0
+    private var swipeConsumed = false
+
+    /// Returns true when the event was used for a tab swipe.
+    private func handleScroll(_ event: NSEvent) -> Bool {
+        guard vm.isExpanded, settings.swipeBetweenTabs, event.hasPreciseScrollingDeltas else { return false }
+
+        if event.phase == .began {
+            swipeAccumulator = 0
+            swipeConsumed = false
+        }
+        if event.phase == .ended || event.phase == .cancelled || event.momentumPhase != [] {
+            if event.phase == .ended || event.phase == .cancelled { swipeAccumulator = 0 }
+            return swipeConsumed
+        }
+
+        // The shelf scrolls sideways itself once it's full; leave it alone there.
+        if vm.tab == .shelf && shelf.items.count > 5 { return false }
+
+        let dx = event.scrollingDeltaX
+        guard abs(dx) > abs(event.scrollingDeltaY) else { return false }
+        swipeAccumulator += dx
+
+        if !swipeConsumed && abs(swipeAccumulator) > 45 {
+            swipeConsumed = true
+            // Fingers moving left (content moves left) goes to the next tab.
+            let natural = event.isDirectionInvertedFromDevice
+            let forward = natural ? swipeAccumulator < 0 : swipeAccumulator > 0
+            if vm.step(forward ? 1 : -1), settings.hapticsEnabled {
+                NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+            }
+        }
+        return true
     }
 
     /// The area (in screen coordinates) that counts as "on the notch" right now.
@@ -118,8 +219,9 @@ final class NotchController {
             return NSRect(x: frame.midX - w / 2, y: frame.maxY - size.height, width: w, height: size.height + 10)
                 .insetBy(dx: -12, dy: -14)
         } else {
-            let w = vm.collapsedBodyWidth(liveActivity: nowPlaying.showsLiveActivity) + 24
-            let h = vm.notchSize.height + 4
+            let size = vm.collapsedSize(liveActivity: nowPlaying.showsLiveActivity || calendar.soonEvent != nil)
+            let w = size.width + 24
+            let h = size.height + 4
             return NSRect(x: frame.midX - w / 2, y: frame.maxY - h, width: w, height: h + 10)
         }
     }
@@ -137,12 +239,13 @@ final class NotchController {
                     if self.activeRect().contains(NSEvent.mouseLocation) { self.expand() }
                 }
                 expandWork = work
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.07, execute: work)
+                DispatchQueue.main.asyncAfter(deadline: .now() + settings.hoverDelay, execute: work)
             }
         } else {
             expandWork?.cancel()
             expandWork = nil
-            if vm.isExpanded && collapseWork == nil {
+            // While typing, stay open until a click elsewhere or Escape.
+            if vm.isExpanded && collapseWork == nil && !vm.isEditing {
                 let work = DispatchWorkItem { [weak self] in
                     guard let self else { return }
                     self.collapseWork = nil
@@ -162,11 +265,11 @@ final class NotchController {
             vm.isExpanded = true
         }
         panel.ignoresMouseEvents = false
-        if Settings.hapticsEnabled {
+        if settings.hapticsEnabled {
             NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
         }
-        nowPlaying.refresh()
         battery.update()
+        calendar.reload()
 
         // Safety net in case a mouse-exit event is missed.
         watchdog?.invalidate()
@@ -179,10 +282,12 @@ final class NotchController {
         guard vm.isExpanded else { return }
         watchdog?.invalidate()
         watchdog = nil
+        vm.isEditing = false
+        panel.makeFirstResponder(nil)
         withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) {
             vm.isExpanded = false
         }
         panel.ignoresMouseEvents = true
-        if vm.tab == .shelf && shelf.items.isEmpty { vm.tab = .home }
+        if !vm.visibleTabs.contains(vm.tab) || (vm.tab == .shelf && shelf.items.isEmpty) { vm.tab = .home }
     }
 }

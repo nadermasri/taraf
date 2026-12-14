@@ -42,11 +42,24 @@ struct NowPlayingCard: View {
                             .frame(width: 12, height: 10)
                     }
                 }
-                Text(np.hasTrack ? np.artist : "Play something in Music or Spotify")
+                Text(np.hasTrack ? np.artist : "Play something in Anghami, Spotify or Music")
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(.white.opacity(0.55))
                     .lineLimit(1)
                     .padding(.top, 2)
+
+                if np.hasTrack, let name = np.appName {
+                    HStack(spacing: 4) {
+                        if let icon = np.appIcon {
+                            Image(nsImage: icon).resizable().frame(width: 12, height: 12)
+                        }
+                        Text(name)
+                            .font(.system(size: 10, weight: .medium))
+                            .foregroundStyle(.white.opacity(0.4))
+                    }
+                    .padding(.top, 4)
+                    .onTapGesture { np.openPlayer() }
+                }
 
                 Spacer(minLength: 8)
 
@@ -78,6 +91,7 @@ struct ProgressRow: View {
             let fraction = np.duration > 0 ? pos / np.duration : 0
             HStack(spacing: 8) {
                 Text(format(pos))
+                if np.duration > 0 {
                 GeometryReader { geo in
                     ZStack(alignment: .leading) {
                         Capsule().fill(.white.opacity(0.15))
@@ -90,6 +104,9 @@ struct ProgressRow: View {
                 }
                 .frame(height: 4)
                 Text("-" + format(max(np.duration - pos, 0)))
+                } else {
+                    Spacer()
+                }
             }
             .font(.system(size: 10, weight: .medium, design: .rounded))
             .monospacedDigit()

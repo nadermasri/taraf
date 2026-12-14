@@ -7,12 +7,29 @@ swift build -c release
 
 APP="build/Taraf.app"
 rm -rf "$APP"
-mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$APP/Contents/Frameworks"
 cp .build/release/Taraf "$APP/Contents/MacOS/Taraf"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
-codesign --force --sign - "$APP" >/dev/null
+cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
+ditto .build/artifacts/sparkle/Sparkle/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework \
+      "$APP/Contents/Frameworks/Sparkle.framework"
 
-echo "Built $APP"
+# Sign with a stable identity so macOS permissions survive rebuilds.
+# Override with SIGN_IDENTITY="Developer ID Application: …" for public releases.
+IDENTITY="${SIGN_IDENTITY:-Taraf Local Signing}"
+if ! security find-identity -p codesigning | grep -q "\"$IDENTITY\""; then
+    echo "warning: signing identity '$IDENTITY' not found, using ad-hoc signing"
+    IDENTITY="-"
+fi
+OPTS=(--force --sign "$IDENTITY" --options runtime --timestamp=none)
+FW="$APP/Contents/Frameworks/Sparkle.framework/Versions/B"
+for item in "$FW/XPCServices/Installer.xpc" "$FW/XPCServices/Downloader.xpc" "$FW/Autoupdate" "$FW/Updater.app"; do
+    [ -e "$item" ] && codesign "${OPTS[@]}" "$item" >/dev/null
+done
+codesign "${OPTS[@]}" "$APP/Contents/Frameworks/Sparkle.framework" >/dev/null
+codesign "${OPTS[@]}" --entitlements Resources/Taraf.entitlements "$APP" >/dev/null
+
+echo "Built $APP (signed with: $IDENTITY)"
 
 if [[ "${1:-}" == "--run" ]]; then
     pkill -x Taraf 2>/dev/null || true

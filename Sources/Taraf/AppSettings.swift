@@ -1,0 +1,71 @@
+import SwiftUI
+import Combine
+
+/// User preferences, saved in UserDefaults.
+final class AppSettings: ObservableObject {
+    static let shared = AppSettings()
+
+    enum AccentStyle: String, CaseIterable, Identifiable {
+        case albumArt, violet, blue, teal, green, orange, pink
+        var id: String { rawValue }
+
+        var title: String {
+            switch self {
+            case .albumArt: return "Match album art"
+            default: return rawValue.capitalized
+            }
+        }
+
+        var color: Color {
+            switch self {
+            case .albumArt, .violet: return Color(red: 0.58, green: 0.47, blue: 1.0)
+            case .blue: return Color(red: 0.30, green: 0.58, blue: 1.0)
+            case .teal: return Color(red: 0.25, green: 0.85, blue: 0.85)
+            case .green: return Color(red: 0.35, green: 0.88, blue: 0.48)
+            case .orange: return Color(red: 1.0, green: 0.62, blue: 0.25)
+            case .pink: return Color(red: 1.0, green: 0.42, blue: 0.70)
+            }
+        }
+    }
+
+    @Published var accentStyle: AccentStyle { didSet { save(accentStyle.rawValue, "accentStyle") } }
+    @Published var hoverDelay: Double { didSet { save(hoverDelay, "hoverDelay") } }
+    @Published var hapticsEnabled: Bool { didSet { save(hapticsEnabled, "haptics") } }
+    @Published var showLiveActivity: Bool { didSet { save(showLiveActivity, "showLiveActivity") } }
+    @Published var fetchArtworkOnline: Bool { didSet { save(fetchArtworkOnline, "fetchArtworkOnline") } }
+    @Published var showShelfTab: Bool { didSet { save(showShelfTab, "showShelfTab") } }
+    @Published var swipeBetweenTabs: Bool { didSet { save(swipeBetweenTabs, "swipeBetweenTabs") } }
+    @Published var showGreeting: Bool { didSet { save(showGreeting, "showGreeting") } }
+    @Published var showTodayTab: Bool { didSet { save(showTodayTab, "showTodayTab") } }
+    @Published var showClipboardTab: Bool { didSet { save(showClipboardTab, "showClipboardTab") } }
+    @Published var meetingCountdown: Bool { didSet { save(meetingCountdown, "meetingCountdown") } }
+    @Published var meetingLeadMinutes: Int { didSet { save(meetingLeadMinutes, "meetingLeadMinutes") } }
+    @Published var showMirrorTab: Bool { didSet { save(showMirrorTab, "showMirrorTab") } }
+    @Published var chargingAlerts: Bool { didSet { save(chargingAlerts, "chargingAlerts") } }
+    @Published var deviceAlerts: Bool { didSet { save(deviceAlerts, "deviceAlerts") } }
+    @Published var replaceSystemHUD: Bool { didSet { save(replaceSystemHUD, "replaceSystemHUD") } }
+
+    private init() {
+        let d = UserDefaults.standard
+        accentStyle = AccentStyle(rawValue: d.string(forKey: "accentStyle") ?? "") ?? .albumArt
+        hoverDelay = d.object(forKey: "hoverDelay") as? Double ?? 0.07
+        hapticsEnabled = d.object(forKey: "haptics") as? Bool ?? true
+        showLiveActivity = d.object(forKey: "showLiveActivity") as? Bool ?? true
+        fetchArtworkOnline = d.object(forKey: "fetchArtworkOnline") as? Bool ?? true
+        showShelfTab = d.object(forKey: "showShelfTab") as? Bool ?? true
+        swipeBetweenTabs = d.object(forKey: "swipeBetweenTabs") as? Bool ?? true
+        showGreeting = d.object(forKey: "showGreeting") as? Bool ?? true
+        showTodayTab = d.object(forKey: "showTodayTab") as? Bool ?? true
+        showClipboardTab = d.object(forKey: "showClipboardTab") as? Bool ?? true
+        meetingCountdown = d.object(forKey: "meetingCountdown") as? Bool ?? true
+        meetingLeadMinutes = d.object(forKey: "meetingLeadMinutes") as? Int ?? 10
+        showMirrorTab = d.object(forKey: "showMirrorTab") as? Bool ?? true
+        chargingAlerts = d.object(forKey: "chargingAlerts") as? Bool ?? true
+        deviceAlerts = d.object(forKey: "deviceAlerts") as? Bool ?? true
+        replaceSystemHUD = d.object(forKey: "replaceSystemHUD") as? Bool ?? false
+    }
+
+    private func save(_ value: Any, _ key: String) {
+        UserDefaults.standard.set(value, forKey: key)
+    }
+}

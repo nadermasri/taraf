@@ -6,7 +6,13 @@ final class ShelfStore: ObservableObject {
         didSet { UserDefaults.standard.set(items.map(\.path), forKey: key) }
     }
 
-    private let key = "shelf.paths"
+    private var key = "shelf.paths"
+
+    /// A throwaway shelf that never touches your saved files (README screenshots).
+    init(preview: [URL]) {
+        key = "shelf.preview"
+        items = preview
+    }
 
     init() {
         let paths = UserDefaults.standard.stringArray(forKey: key) ?? []
