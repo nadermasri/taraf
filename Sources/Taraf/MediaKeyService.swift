@@ -54,7 +54,11 @@ final class MediaKeyService {
 
     private func installTap() {
         guard tap == nil else { return }
+        // Volume keys arrive as NX_SYSDEFINED media keys. On Apple Silicon MacBooks the
+        // brightness keys (F1/F2) arrive as ordinary key presses instead, so listen for both.
         let mask = CGEventMask(1 << Self.systemDefined)
+            | CGEventMask(1 << CGEventType.keyDown.rawValue)
+            | CGEventMask(1 << CGEventType.keyUp.rawValue)
         let me = Unmanaged.passUnretained(self).toOpaque()
         guard let tap = CGEvent.tapCreate(
             tap: .cgSessionEventTap,
@@ -82,6 +86,9 @@ final class MediaKeyService {
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
             if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
             return Unmanaged.passUnretained(event)
+        }
+        if type == .keyDown || type == .keyUp {
+            return handleBrightnessKey(type: type, event: event)
         }
         guard type.rawValue == Self.systemDefined,
               let ns = NSEvent(cgEvent: event), ns.subtype.rawValue == 8 else {
@@ -112,13 +119,33 @@ final class MediaKeyService {
             return nil
         case .brightnessUp, .brightnessDown:
             guard Brightness.isAvailable else { return Unmanaged.passUnretained(event) }
-            if isDown {
-                let delta = key == .brightnessUp ? step : -step
-                Brightness.level = min(max(Brightness.level + delta, 0), 1)
-                onBrightness?(Brightness.level)
-            }
+            if isDown { changeBrightness(up: key == .brightnessUp, fine: fine) }
             return nil
         }
+    }
+
+    /// Key codes the built-in keyboard sends for the brightness keys.
+    private static let brightnessUpKey: Int64 = 144
+    private static let brightnessDownKey: Int64 = 145
+
+    private func handleBrightnessKey(type: CGEventType, event: CGEvent) -> Unmanaged<CGEvent>? {
+        let code = event.getIntegerValueField(.keyboardEventKeycode)
+        guard code == Self.brightnessUpKey || code == Self.brightnessDownKey, Brightness.isAvailable else {
+            return Unmanaged.passUnretained(event)
+        }
+        // Holding the key repeats keyDown; the matching keyUp is swallowed too.
+        if type == .keyDown {
+            let flags = event.flags
+            changeBrightness(up: code == Self.brightnessUpKey,
+                             fine: flags.contains(.maskAlternate) && flags.contains(.maskShift))
+        }
+        return nil
+    }
+
+    private func changeBrightness(up: Bool, fine: Bool) {
+        let step: Float = fine ? 1 / 64 : 1 / 16
+        Brightness.level = min(max(Brightness.level + (up ? step : -step), 0), 1)
+        onBrightness?(Brightness.level)
     }
 }
 
