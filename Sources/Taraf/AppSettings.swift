@@ -46,12 +46,18 @@ final class AppSettings: ObservableObject {
     @Published var calendarFeeds: [CalendarFeed] {
         didSet { UserDefaults.standard.set(try? JSONEncoder().encode(calendarFeeds), forKey: "calendarFeeds") }
     }
+    @Published var hideDeclinedEvents: Bool { didSet { save(hideDeclinedEvents, "hideDeclinedEvents") } }
+    @Published var hideCancelledEvents: Bool { didSet { save(hideCancelledEvents, "hideCancelledEvents") } }
+    /// Events hidden from the notch with right-click: one occurrence ("event:…") or a whole series ("series:…").
+    @Published var hiddenEventKeys: [String] { didSet { save(hiddenEventKeys, "hiddenEventKeys") } }
     @Published var meetingCountdown: Bool { didSet { save(meetingCountdown, "meetingCountdown") } }
     @Published var meetingLeadMinutes: Int { didSet { save(meetingLeadMinutes, "meetingLeadMinutes") } }
     @Published var syncReminders: Bool { didSet { save(syncReminders, "syncReminders") } }
     @Published var remindersListID: String { didSet { save(remindersListID, "remindersListID") } }
     @Published var showNotesTab: Bool { didSet { save(showNotesTab, "showNotesTab") } }
     @Published var showShortcutsTab: Bool { didSet { save(showShortcutsTab, "showShortcutsTab") } }
+    /// Tab names in the order they appear in the open notch.
+    @Published var tabOrder: [String] { didSet { save(tabOrder, "tabOrder") } }
     @Published var showMirrorTab: Bool { didSet { save(showMirrorTab, "showMirrorTab") } }
     @Published var chargingAlerts: Bool { didSet { save(chargingAlerts, "chargingAlerts") } }
     @Published var deviceAlerts: Bool { didSet { save(deviceAlerts, "deviceAlerts") } }
@@ -72,12 +78,16 @@ final class AppSettings: ObservableObject {
         useSystemCalendars = d.object(forKey: "useSystemCalendars") as? Bool ?? true
         hiddenCalendarIDs = d.stringArray(forKey: "hiddenCalendarIDs") ?? []
         calendarFeeds = d.data(forKey: "calendarFeeds").flatMap { try? JSONDecoder().decode([CalendarFeed].self, from: $0) } ?? []
+        hideDeclinedEvents = d.object(forKey: "hideDeclinedEvents") as? Bool ?? true
+        hideCancelledEvents = d.object(forKey: "hideCancelledEvents") as? Bool ?? true
+        hiddenEventKeys = d.stringArray(forKey: "hiddenEventKeys") ?? []
         meetingCountdown = d.object(forKey: "meetingCountdown") as? Bool ?? true
         meetingLeadMinutes = d.object(forKey: "meetingLeadMinutes") as? Int ?? 10
         syncReminders = d.object(forKey: "syncReminders") as? Bool ?? true
         remindersListID = d.string(forKey: "remindersListID") ?? ""
         showNotesTab = d.object(forKey: "showNotesTab") as? Bool ?? false
         showShortcutsTab = d.object(forKey: "showShortcutsTab") as? Bool ?? false
+        tabOrder = d.stringArray(forKey: "tabOrder") ?? []
         showMirrorTab = d.object(forKey: "showMirrorTab") as? Bool ?? true
         chargingAlerts = d.object(forKey: "chargingAlerts") as? Bool ?? true
         deviceAlerts = d.object(forKey: "deviceAlerts") as? Bool ?? true

@@ -29,9 +29,15 @@ final class NotchViewModel: ObservableObject {
     /// Overrides the greeting's name (README screenshots).
     var previewName: String?
 
+    /// Every tab, in the order chosen in Settings. Tabs added in later versions go at the end.
+    static var orderedTabs: [Tab] {
+        let saved = AppSettings.shared.tabOrder.compactMap(Tab.init(rawValue:))
+        return saved + Tab.allCases.filter { !saved.contains($0) }
+    }
+
     var visibleTabs: [Tab] {
         let s = AppSettings.shared
-        return Tab.allCases.filter { tab in
+        return Self.orderedTabs.filter { tab in
             switch tab {
             case .home: return true
             case .today: return s.showTodayTab

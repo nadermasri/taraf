@@ -13,6 +13,7 @@ enum ICSParser {
         let location: String?
         let notes: String?
         let url: URL?
+        let isRecurring: Bool
     }
 
     /// Every event that overlaps `from..<to`.
@@ -50,7 +51,8 @@ enum ICSParser {
                 result.append(Occurrence(uid: e.uid, title: e.title, start: start,
                                          end: start.addingTimeInterval(e.duration),
                                          isAllDay: e.isAllDay, location: e.location,
-                                         notes: e.notes, url: e.url))
+                                         notes: e.notes, url: e.url,
+                                         isRecurring: e.rule != nil || e.recurrenceID != nil))
             }
         }
         return result.sorted { $0.start < $1.start }

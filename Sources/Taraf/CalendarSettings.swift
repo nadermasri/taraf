@@ -95,6 +95,24 @@ struct CalendarPane: View {
                 }
             }
 
+            Section {
+                Toggle("Hide meetings I declined", isOn: $settings.hideDeclinedEvents)
+                Toggle("Hide cancelled meetings", isOn: $settings.hideCancelledEvents)
+                if !settings.hiddenEventKeys.isEmpty {
+                    LabeledContent("Hidden by you") {
+                        HStack {
+                            Text("\(settings.hiddenEventKeys.count)")
+                                .foregroundStyle(.secondary)
+                            Button("Show All Again") { calendar.showHiddenEvents() }
+                        }
+                    }
+                }
+            } header: {
+                Text("Clean up")
+            } footer: {
+                Text("Google and Outlook sometimes keep cancelled meetings, renamed “Canceled: …”, or repeat meetings you declined. Right-click an event in the notch to hide it, or hide every event in its series.").footnoteStyle()
+            }
+
             Section("Meetings") {
                 Toggle("Count down to meetings in the closed notch", isOn: $settings.meetingCountdown)
                 Stepper("Start \(settings.meetingLeadMinutes) min before", value: $settings.meetingLeadMinutes, in: 1...30)

@@ -195,34 +195,93 @@ private struct TabsPane: View {
     @EnvironmentObject var settings: AppSettings
 
     var body: some View {
+        let tabs = NotchViewModel.orderedTabs
         Form {
             Section {
-                tabRow("house.fill", "Home", "Music, clock and the week", isOn: .constant(true))
-                    .disabled(true)
-                tabRow("calendar", "Today", "Calendar and to-dos", isOn: $settings.showTodayTab)
-                tabRow("note.text", "Sticky Notes", "Quick notes that stay put", isOn: $settings.showNotesTab)
-                tabRow("doc.on.clipboard.fill", "Clipboard", "The last 30 things you copied", isOn: $settings.showClipboardTab)
-                tabRow("tray.full.fill", "Shelf", "Drop files to keep them handy", isOn: $settings.showShelfTab)
-                tabRow("command", "Keyboard Shortcuts", "Searchable list of Mac shortcuts", isOn: $settings.showShortcutsTab)
-                tabRow("camera.fill", "Mirror", "Camera preview before a call", isOn: $settings.showMirrorTab)
+                ForEach(tabs, id: \.self) { tab in
+                    row(tab, index: tabs.firstIndex(of: tab)!, count: tabs.count)
+                }
+                .onMove { from, to in
+                    var order = tabs
+                    order.move(fromOffsets: from, toOffset: to)
+                    settings.tabOrder = order.map(\.rawValue)
+                }
             } footer: {
-                Text("Tabs appear in the open notch in this order. Clipboard history stays in memory only and skips passwords copied from password managers.").footnoteStyle()
+                Text("Drag tabs, or use the arrows, to change their order in the notch. Clipboard history stays in memory only and skips passwords copied from password managers.").footnoteStyle()
+            }
+            if !settings.tabOrder.isEmpty {
+                Section {
+                    Button("Reset Order") { settings.tabOrder = [] }
+                }
             }
         }
     }
 
-    private func tabRow(_ icon: String, _ title: String, _ detail: String, isOn: Binding<Bool>) -> some View {
-        Toggle(isOn: isOn) {
-            HStack(spacing: 10) {
-                Image(systemName: icon)
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(settings.accentStyle.color)
-                    .frame(width: 20)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(title)
-                    Text(detail).font(.caption).foregroundStyle(.secondary)
-                }
+    private func row(_ tab: NotchViewModel.Tab, index: Int, count: Int) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: "line.3.horizontal")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(.tertiary)
+                .help("Drag to reorder")
+            Image(systemName: tab.icon)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(settings.accentStyle.color)
+                .frame(width: 20)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(info(tab).title)
+                Text(info(tab).detail).font(.caption).foregroundStyle(.secondary)
             }
+            Spacer()
+            HStack(spacing: 2) {
+                arrow("chevron.up", enabled: index > 0) { move(tab, by: -1) }
+                arrow("chevron.down", enabled: index < count - 1) { move(tab, by: 1) }
+            }
+            Toggle("", isOn: binding(tab))
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .disabled(tab == .home)
+        }
+    }
+
+    private func arrow(_ symbol: String, enabled: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 10, weight: .bold))
+                .frame(width: 20, height: 20)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.borderless)
+        .disabled(!enabled)
+    }
+
+    private func move(_ tab: NotchViewModel.Tab, by delta: Int) {
+        var order = NotchViewModel.orderedTabs
+        guard let i = order.firstIndex(of: tab), order.indices.contains(i + delta) else { return }
+        order.swapAt(i, i + delta)
+        withAnimation(.easeInOut(duration: 0.2)) { settings.tabOrder = order.map(\.rawValue) }
+    }
+
+    private func info(_ tab: NotchViewModel.Tab) -> (title: String, detail: String) {
+        switch tab {
+        case .home: return ("Home", "Music, clock and the week. Always on.")
+        case .today: return ("Today", "Calendar and to-dos")
+        case .notes: return ("Sticky Notes", "Quick notes that stay put")
+        case .clipboard: return ("Clipboard", "The last 30 things you copied")
+        case .shelf: return ("Shelf", "Drop files to keep them handy")
+        case .shortcuts: return ("Keyboard Shortcuts", "Searchable list of Mac shortcuts")
+        case .mirror: return ("Mirror", "Camera preview before a call")
+        }
+    }
+
+    private func binding(_ tab: NotchViewModel.Tab) -> Binding<Bool> {
+        switch tab {
+        case .home: return .constant(true)
+        case .today: return $settings.showTodayTab
+        case .notes: return $settings.showNotesTab
+        case .clipboard: return $settings.showClipboardTab
+        case .shelf: return $settings.showShelfTab
+        case .shortcuts: return $settings.showShortcutsTab
+        case .mirror: return $settings.showMirrorTab
         }
     }
 }

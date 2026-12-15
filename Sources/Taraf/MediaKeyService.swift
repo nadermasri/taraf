@@ -14,11 +14,13 @@ final class MediaKeyService {
     private var tap: CFMachPort?
     private var source: CFRunLoopSource?
     private var permissionTimer: Timer?
+    private let volumeWatcher = VolumeWatcher()
 
     var isTrusted: Bool { AXIsProcessTrusted() }
 
     /// Starts if allowed; otherwise asks for Accessibility and starts once granted.
     func enable(prompt: Bool) {
+        volumeWatcher.start { [weak self] level, muted in self?.onVolume?(level, muted) }
         if AXIsProcessTrusted() {
             installTap()
             return
@@ -36,6 +38,7 @@ final class MediaKeyService {
     }
 
     func disable() {
+        volumeWatcher.stop()
         permissionTimer?.invalidate()
         permissionTimer = nil
         if let tap { CGEvent.tapEnable(tap: tap, enable: false) }
@@ -146,6 +149,85 @@ final class MediaKeyService {
         let step: Float = fine ? 1 / 64 : 1 / 16
         Brightness.level = min(max(Brightness.level + (up ? step : -step), 0), 1)
         onBrightness?(Brightness.level)
+    }
+}
+
+// MARK: - Volume changes from anywhere
+
+/// Notices volume changes that don't come from the keyboard: buttons on AirPods and
+/// other headphones, the Control Center slider, other apps. Follows the output device
+/// when you switch speakers or headphones.
+final class VolumeWatcher {
+    private var device = AudioObjectID(kAudioObjectUnknown)
+    private var last: (level: Float, muted: Bool)?
+    private var onChange: ((Float, Bool) -> Void)?
+    private var running = false
+
+    private var defaultDeviceAddress = AudioObjectPropertyAddress(
+        mSelector: kAudioHardwarePropertyDefaultOutputDevice,
+        mScope: kAudioObjectPropertyScopeGlobal,
+        mElement: kAudioObjectPropertyElementMain)
+    private var volumeAddress = AudioObjectPropertyAddress(
+        mSelector: kAudioHardwareServiceDeviceProperty_VirtualMainVolume,
+        mScope: kAudioDevicePropertyScopeOutput,
+        mElement: kAudioObjectPropertyElementMain)
+    private var muteAddress = AudioObjectPropertyAddress(
+        mSelector: kAudioDevicePropertyMute,
+        mScope: kAudioDevicePropertyScopeOutput,
+        mElement: kAudioObjectPropertyElementMain)
+
+    private lazy var deviceChanged: AudioObjectPropertyListenerBlock = { [weak self] _, _ in
+        self?.follow(notify: false)
+    }
+    private lazy var valueChanged: AudioObjectPropertyListenerBlock = { [weak self] _, _ in
+        self?.check()
+    }
+
+    func start(_ onChange: @escaping (Float, Bool) -> Void) {
+        self.onChange = onChange
+        guard !running else { return }
+        running = true
+        AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &defaultDeviceAddress, .main, deviceChanged)
+        follow(notify: false)
+    }
+
+    func stop() {
+        guard running else { return }
+        running = false
+        AudioObjectRemovePropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &defaultDeviceAddress, .main, deviceChanged)
+        detach()
+    }
+
+    /// Moves the listeners to the current output device. Switching devices isn't a volume
+    /// change, so it doesn't pop anything up.
+    private func follow(notify: Bool) {
+        detach()
+        var id = AudioObjectID(kAudioObjectUnknown)
+        var size = UInt32(MemoryLayout<AudioObjectID>.size)
+        AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &defaultDeviceAddress, 0, nil, &size, &id)
+        device = id
+        guard id != kAudioObjectUnknown else { return }
+        if AudioObjectHasProperty(id, &volumeAddress) {
+            AudioObjectAddPropertyListenerBlock(id, &volumeAddress, .main, valueChanged)
+        }
+        if AudioObjectHasProperty(id, &muteAddress) {
+            AudioObjectAddPropertyListenerBlock(id, &muteAddress, .main, valueChanged)
+        }
+        last = (Volume.level, Volume.muted)
+    }
+
+    private func detach() {
+        guard device != kAudioObjectUnknown else { return }
+        AudioObjectRemovePropertyListenerBlock(device, &volumeAddress, .main, valueChanged)
+        AudioObjectRemovePropertyListenerBlock(device, &muteAddress, .main, valueChanged)
+        device = AudioObjectID(kAudioObjectUnknown)
+    }
+
+    private func check() {
+        let now = (level: Volume.level, muted: Volume.muted)
+        defer { last = now }
+        guard let last, abs(now.level - last.level) > 0.001 || now.muted != last.muted else { return }
+        onChange?(now.level, now.muted)
     }
 }
 

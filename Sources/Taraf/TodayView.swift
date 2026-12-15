@@ -133,6 +133,18 @@ struct EventRow: View {
             .contentShape(Rectangle())
             .onHover { hovering = $0 }
             .onTapGesture { calendar.open(event) }
+            .contextMenu {
+                Button(event.meetingURL != nil ? "Join Meeting" : "Open in Calendar") { calendar.open(event) }
+                Divider()
+                Button("Hide This Event") {
+                    withAnimation(.spring(response: 0.3)) { calendar.hide(event, wholeSeries: false) }
+                }
+                if event.isRecurring {
+                    Button("Hide Every Event in This Series") {
+                        withAnimation(.spring(response: 0.3)) { calendar.hide(event, wholeSeries: true) }
+                    }
+                }
+            }
         }
     }
 

@@ -17,6 +17,9 @@ final class CalendarService: ObservableObject {
         let color: Color
         let location: String?
         let meetingURL: URL?
+        /// Same for every occurrence of a repeating event.
+        var seriesID = ""
+        var isRecurring = false
     }
 
     @Published private(set) var access: Access = .notDetermined
@@ -64,7 +67,8 @@ final class CalendarService: ObservableObject {
         feedTimer = Timer.scheduledTimer(withTimeInterval: 15 * 60, repeats: true) { [weak self] _ in
             self?.refreshFeeds()
         }
-        settings.$useSystemCalendars.combineLatest(settings.$hiddenCalendarIDs)
+        settings.$useSystemCalendars.combineLatest(settings.$hiddenCalendarIDs,
+                                                   settings.$hideDeclinedEvents, settings.$hideCancelledEvents)
             .dropFirst()
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.reload() }
@@ -142,7 +146,12 @@ final class CalendarService: ObservableObject {
                 if !shown.isEmpty {
                     let predicate = store.predicateForEvents(withStart: startOfToday, end: end, calendars: shown)
                     found += store.events(matching: predicate)
-                        .filter { $0.status != .canceled }
+                        .filter { e in
+                            if e.status == .canceled { return false }
+                            if settings.hideCancelledEvents && Self.looksCancelled(e.title) { return false }
+                            if settings.hideDeclinedEvents && Self.youDeclined(e) { return false }
+                            return true
+                        }
                         .map { e in
                             Event(id: e.calendarItemIdentifier + "\(e.startDate.timeIntervalSince1970)",
                                   title: e.title ?? "Untitled",
@@ -151,7 +160,9 @@ final class CalendarService: ObservableObject {
                                   isAllDay: e.isAllDay,
                                   color: Color(cgColor: e.calendar.cgColor ?? NSColor.systemBlue.cgColor),
                                   location: e.location?.isEmpty == false ? e.location : nil,
-                                  meetingURL: Self.meetingLink(url: e.url, texts: [e.location, e.notes]))
+                                  meetingURL: Self.meetingLink(url: e.url, texts: [e.location, e.notes]),
+                                  seriesID: "cal:" + e.calendarItemIdentifier,
+                                  isRecurring: e.hasRecurrenceRules || e.isDetached)
                         }
                 }
             }
@@ -159,7 +170,9 @@ final class CalendarService: ObservableObject {
 
         for feed in settings.calendarFeeds {
             guard let text = feedText[feed.id] else { continue }
-            found += ICSParser.occurrences(in: text, from: startOfToday, to: end).map { o in
+            found += ICSParser.occurrences(in: text, from: startOfToday, to: end)
+                .filter { !(settings.hideCancelledEvents && Self.looksCancelled($0.title)) }
+                .map { o in
                 Event(id: feed.id.uuidString + o.uid + "\(o.start.timeIntervalSince1970)",
                       title: o.title,
                       start: o.start,
@@ -167,12 +180,16 @@ final class CalendarService: ObservableObject {
                       isAllDay: o.isAllDay,
                       color: feed.color,
                       location: o.location,
-                      meetingURL: Self.meetingLink(url: o.url, texts: [o.location, o.notes]))
+                      meetingURL: Self.meetingLink(url: o.url, texts: [o.location, o.notes]),
+                      seriesID: "feed:" + feed.id.uuidString + o.uid,
+                      isRecurring: o.isRecurring)
             }
         }
 
+        let hiddenKeys = Set(settings.hiddenEventKeys)
         events = found
             .filter { $0.end > now }
+            .filter { !hiddenKeys.contains("event:" + $0.id) && !hiddenKeys.contains("series:" + $0.seriesID) }
             .sorted { a, b in
                 // Today before tomorrow; all-day first within a day.
                 let da = cal.startOfDay(for: max(a.start, startOfToday)), db = cal.startOfDay(for: max(b.start, startOfToday))
@@ -319,6 +336,31 @@ final class CalendarService: ObservableObject {
             return name.isEmpty ? nil : ICSParser.unescape(name)
         }
         return nil
+    }
+
+    // MARK: - Cleaning up
+
+    /// Google and Outlook often keep a cancelled meeting but rename it "Canceled: …".
+    static func looksCancelled(_ title: String?) -> Bool {
+        let t = (title ?? "").lowercased()
+        return ["canceled:", "cancelled:", "canceled event:", "cancelled event:"].contains { t.hasPrefix($0) }
+    }
+
+    /// True when you are invited and answered No.
+    private static func youDeclined(_ e: EKEvent) -> Bool {
+        e.attendees?.first(where: \.isCurrentUser)?.participantStatus == .declined
+    }
+
+    func hide(_ event: Event, wholeSeries: Bool) {
+        let key = wholeSeries ? "series:" + event.seriesID : "event:" + event.id
+        guard !settings.hiddenEventKeys.contains(key) else { return }
+        settings.hiddenEventKeys.append(key)
+        reload()
+    }
+
+    func showHiddenEvents() {
+        settings.hiddenEventKeys = []
+        reload()
     }
 
     private static let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue)

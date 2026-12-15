@@ -60,7 +60,8 @@ Turn both on in **Settings → Tabs**.
 - **Shelf**: drop files on the notch to keep them handy, drag them back out, or AirDrop them.
 - **Mirror**: a quick camera check before calls. The camera only runs while the tab is open.
 - **Swipe** sideways with two fingers on the open notch to switch tabs.
-- **Any calendar**: connect Google, Outlook or iCloud in **Settings → Calendar**, choose which calendars appear, or paste any iCal link (school, sports, holidays, a shared work calendar).
+- **Any calendar**: connect Google, Outlook or iCloud in **Settings → Calendar**, choose which calendars appear, or paste any iCal link (school, sports, holidays, a shared work calendar). Cancelled and declined meetings are hidden, and you can right-click any event to hide it or its whole series.
+- **Your tab order**: drag tabs into the order you like in **Settings → Tabs**.
 - **Settings**: accent colour, hover delay, which tabs to show, and every pop-up can be switched off, all organised into sections in a sidebar.
 - **Updates itself** when a new version is released.
 - Works on Macs **without a notch** too: Taraf draws a small one in the menu bar.
