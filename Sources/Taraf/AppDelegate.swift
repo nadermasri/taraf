@@ -8,7 +8,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         controller = NotchController()
         _ = Updater.shared
         setupStatusItem()
-        if let controller { OnboardingWindowController.shared.showIfNeeded(calendar: controller.calendar) }
+        if let controller { OnboardingWindowController.shared.showIfNeeded(calendar: controller.calendar, todos: controller.todos) }
 
         NotificationCenter.default.addObserver(
             self,
@@ -64,7 +64,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func openWelcome() {
-        if let controller { OnboardingWindowController.shared.show(calendar: controller.calendar) }
+        if let controller { OnboardingWindowController.shared.show(calendar: controller.calendar, todos: controller.todos) }
     }
 
     @objc private func checkForUpdates() {

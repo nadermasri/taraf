@@ -191,14 +191,22 @@ struct HeaderBar: View {
             Color.clear.frame(width: vm.notchSize.width + 16)
 
             HStack(spacing: 10) {
-                if settings.showGreeting {
-                    Text(vm.greeting)
-                        .font(.system(size: 11, weight: .medium, design: .rounded))
-                        .foregroundStyle(.white.opacity(0.6))
-                        .lineLimit(1)
-                }
-                if battery.hasBattery {
-                    BatteryView(level: battery.level, charging: battery.isCharging || battery.isPluggedIn)
+                if let hud = levelHUD {
+                    // Volume / brightness keys pressed while the notch is open.
+                    hud.transition(.opacity.combined(with: .scale(scale: 0.9)))
+                } else {
+                    Group {
+                        if settings.showGreeting {
+                            Text(vm.greeting)
+                                .font(.system(size: 11, weight: .medium, design: .rounded))
+                                .foregroundStyle(.white.opacity(0.6))
+                                .lineLimit(1)
+                        }
+                        if battery.hasBattery {
+                            BatteryView(level: battery.level, charging: battery.isCharging || battery.isPluggedIn)
+                        }
+                    }
+                    .transition(.opacity)
                 }
                 Button {
                     SettingsWindowController.shared.show()
@@ -216,6 +224,36 @@ struct HeaderBar: View {
             .frame(maxWidth: .infinity, alignment: .trailing)
         }
         .padding(.horizontal, 20)
+    }
+
+    private var levelHUD: AnyView? {
+        let symbol: String, value: Float, color: Color
+        switch vm.activity {
+        case .volume(let level, let muted):
+            symbol = muted || level == 0 ? "speaker.slash.fill"
+                : level < 0.34 ? "speaker.wave.1.fill" : level < 0.67 ? "speaker.wave.2.fill" : "speaker.wave.3.fill"
+            value = muted ? 0 : level
+            color = nowPlaying.accent
+        case .brightness(let level):
+            symbol = level < 0.5 ? "sun.min.fill" : "sun.max.fill"
+            value = level
+            color = .yellow
+        default:
+            return nil
+        }
+        return AnyView(HStack(spacing: 8) {
+            Image(systemName: symbol)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(color == .yellow ? .yellow : .white)
+                .contentTransition(.symbolEffect(.replace))
+                .frame(width: 16)
+            LevelBar(value: value, color: color, width: 90)
+            Text("\(Int((value * 100).rounded()))")
+                .font(.system(size: 11, weight: .semibold, design: .rounded))
+                .monospacedDigit()
+                .foregroundStyle(.white.opacity(0.8))
+                .frame(width: 24, alignment: .trailing)
+        })
     }
 }
 
@@ -338,6 +376,7 @@ struct ActivityView: View {
 struct LevelBar: View {
     let value: Float
     let color: Color
+    var width: CGFloat = 50
 
     var body: some View {
         GeometryReader { geo in
@@ -349,7 +388,7 @@ struct LevelBar: View {
                     .shadow(color: color.opacity(0.6), radius: 4)
             }
         }
-        .frame(width: 50, height: 5)
+        .frame(width: width, height: 5)
         .animation(.spring(response: 0.25, dampingFraction: 0.8), value: value)
     }
 }

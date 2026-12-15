@@ -59,6 +59,7 @@ final class NotchController {
     private let windowSize = CGSize(width: 760, height: 320)
 
     init() {
+        SettingsWindowController.shared.todos = todos
         let root = NotchRootView()
             .environmentObject(vm)
             .environmentObject(nowPlaying)

@@ -21,14 +21,14 @@ Move your mouse up to the notch and it opens into a small panel with your music,
 ## Features
 
 ### 🎵 Now Playing, from any app
-Anghami, Spotify, Apple Music, YouTube in a browser and most other players. Album art, a live progress bar, and play / pause / skip. The panel's accent colour matches the album cover.
+Anghami, Spotify, Apple Music, YouTube in a browser and most other players. Album art, a progress bar you can drag to jump anywhere in the song, and play / pause / skip. The panel's accent colour matches the album cover.
 
 While music plays, the closed notch shows the cover and moving equalizer bars:
 
 <img src="docs/images/closed-music.png" width="560" alt="Closed notch with album art and equalizer bars">
 
 ### 📅 Today: calendar and to-dos
-Your next meetings from the Calendar app (iCloud, Google, Outlook…), with a **Join** button for Zoom, Meet, Teams and Webex links. A quick to-do list sits next to it. Ten minutes before a meeting, the notch starts counting down.
+Your next meetings from the Calendar app (iCloud, Google, Outlook…), with a **Join** button for Zoom, Meet, Teams and Webex links. Next to it is your to-do list, synced with Apple Reminders, so anything you add in the notch shows up on your iPhone and the other way round. Ten minutes before a meeting, the notch starts counting down.
 
 <img src="docs/images/today.png" width="860" alt="Today tab with events and to-dos">
 
@@ -92,6 +92,7 @@ A short welcome guide walks you through these on first launch. All are optional,
 | Permission | Used for | Asked when |
 |---|---|---|
 | Calendar | Showing your events and the meeting countdown | You click **Show my calendar** |
+| Reminders | Syncing your to-dos with the Reminders app | You click **Sync with Reminders** |
 | Camera | The Mirror tab | You open the Mirror tab |
 | Bluetooth | Noticing when headphones connect | Taraf first starts |
 | Accessibility | Taking over the volume & brightness keys | You turn on the volume & brightness pop-up |
@@ -101,7 +102,8 @@ A short welcome guide walks you through these on first launch. All are optional,
 - **Open it**: move the mouse to the top of the screen, onto the notch.
 - **Switch tabs**: click the icons on the left, or swipe sideways with two fingers.
 - **Keep a file**: drag it onto the notch, and it lands on the Shelf.
-- **Add a to-do**: type in the Today tab and press Return. Click anywhere else, or press Esc, to close.
+- **Add a to-do**: type in the Today tab and press Return. Click anywhere else, or press Esc, to close. Pick which Reminders list to use in Settings → To-dos.
+- **Jump in a song**: drag along the progress bar.
 - **Settings**: the gear in the open notch, or the ✦ icon in the menu bar → Settings… (⌘,).
 
 ## Privacy

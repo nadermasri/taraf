@@ -21,6 +21,7 @@ final class NowPlayingService: ObservableObject {
     private var artworkIsFromPlayer = false
     private var emptyCount = 0
     private var ignorePlayStateUntil = Date.distantPast
+    private var ignorePositionUntil = Date.distantPast
     private var artworkCache: [String: NSImage] = [:]
     /// Song lengths from the iTunes lookup, for players (Anghami) that report 0.
     private var durationCache: [String: Double] = [:]
@@ -87,7 +88,8 @@ final class NowPlayingService: ObservableObject {
         if Date() >= ignorePlayStateUntil || newTrack {
             isPlaying = s.playing
         }
-        if let e = s.elapsed, newTrack || abs(e - currentPosition(at: Date())) > 1.5 || !isPlaying {
+        let settled = Date() >= ignorePositionUntil
+        if let e = s.elapsed, newTrack || (settled && (abs(e - currentPosition(at: Date())) > 1.5 || !isPlaying)) {
             position = e
             positionStamp = Date()
         }
@@ -194,6 +196,15 @@ final class NowPlayingService: ObservableObject {
         positionStamp = Date()
         isPlaying.toggle()
         ignorePlayStateUntil = Date().addingTimeInterval(1.5)
+    }
+
+    func seek(to seconds: Double) {
+        let target = duration > 0 ? min(max(seconds, 0), duration) : max(seconds, 0)
+        bridge.seek(to: target)
+        position = target
+        positionStamp = Date()
+        // The player takes a moment to report the new spot; don't snap back meanwhile.
+        ignorePositionUntil = Date().addingTimeInterval(2)
     }
 
     func next() { bridge.send(.next) }

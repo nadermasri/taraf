@@ -4,10 +4,13 @@ import ServiceManagement
 final class SettingsWindowController {
     static let shared = SettingsWindowController()
     private var window: NSWindow?
+    /// Set by NotchController so Settings can show your Reminders lists.
+    var todos: TodoStore?
 
     func show() {
         if window == nil {
-            let host = NSHostingController(rootView: SettingsView().environmentObject(AppSettings.shared))
+            let host = NSHostingController(rootView: SettingsView(todos: todos ?? TodoStore(preview: []))
+                .environmentObject(AppSettings.shared))
             let w = NSWindow(contentViewController: host)
             w.title = "Taraf Settings"
             w.styleMask = [.titled, .closable, .fullSizeContentView]
@@ -25,6 +28,7 @@ final class SettingsWindowController {
 struct SettingsView: View {
     @EnvironmentObject var settings: AppSettings
     @ObservedObject private var updater = Updater.shared
+    @ObservedObject var todos: TodoStore
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
     @State private var loginError: String?
 
@@ -105,6 +109,27 @@ struct SettingsView: View {
                 Text("Calendar")
             } footer: {
                 Text("Clipboard history stays in memory only and skips passwords copied from password managers.")
+            }
+
+            Section {
+                Toggle("Sync to-dos with Apple Reminders", isOn: $settings.syncReminders)
+                if settings.syncReminders {
+                    switch todos.access {
+                    case .granted:
+                        Picker("List", selection: $settings.remindersListID) {
+                            Text("Default list").tag("")
+                            ForEach(todos.lists, id: \.id) { Text($0.title).tag($0.id) }
+                        }
+                    case .notAsked:
+                        Button("Allow Reminders Access…") { todos.requestAccess() }
+                    case .denied:
+                        Button("Open Privacy Settings…") { todos.openPrivacySettings() }
+                    }
+                }
+            } header: {
+                Text("To-dos")
+            } footer: {
+                Text("Your to-dos become a Reminders list, so they sync through iCloud with your iPhone, iPad and the Reminders app. Ticking one in Taraf completes it everywhere.")
             }
 
             Section {

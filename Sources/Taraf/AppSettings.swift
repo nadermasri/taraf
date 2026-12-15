@@ -40,6 +40,8 @@ final class AppSettings: ObservableObject {
     @Published var showClipboardTab: Bool { didSet { save(showClipboardTab, "showClipboardTab") } }
     @Published var meetingCountdown: Bool { didSet { save(meetingCountdown, "meetingCountdown") } }
     @Published var meetingLeadMinutes: Int { didSet { save(meetingLeadMinutes, "meetingLeadMinutes") } }
+    @Published var syncReminders: Bool { didSet { save(syncReminders, "syncReminders") } }
+    @Published var remindersListID: String { didSet { save(remindersListID, "remindersListID") } }
     @Published var showMirrorTab: Bool { didSet { save(showMirrorTab, "showMirrorTab") } }
     @Published var chargingAlerts: Bool { didSet { save(chargingAlerts, "chargingAlerts") } }
     @Published var deviceAlerts: Bool { didSet { save(deviceAlerts, "deviceAlerts") } }
@@ -59,6 +61,8 @@ final class AppSettings: ObservableObject {
         showClipboardTab = d.object(forKey: "showClipboardTab") as? Bool ?? true
         meetingCountdown = d.object(forKey: "meetingCountdown") as? Bool ?? true
         meetingLeadMinutes = d.object(forKey: "meetingLeadMinutes") as? Int ?? 10
+        syncReminders = d.object(forKey: "syncReminders") as? Bool ?? true
+        remindersListID = d.string(forKey: "remindersListID") ?? ""
         showMirrorTab = d.object(forKey: "showMirrorTab") as? Bool ?? true
         chargingAlerts = d.object(forKey: "chargingAlerts") as? Bool ?? true
         deviceAlerts = d.object(forKey: "deviceAlerts") as? Bool ?? true

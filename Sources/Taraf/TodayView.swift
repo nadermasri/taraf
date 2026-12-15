@@ -156,6 +156,7 @@ struct EventRow: View {
 
 struct TodoColumn: View {
     @EnvironmentObject var todos: TodoStore
+    @EnvironmentObject var settings: AppSettings
     @EnvironmentObject var vm: NotchViewModel
     @EnvironmentObject var np: NowPlayingService
     @State private var draft = ""
@@ -183,6 +184,17 @@ struct TodoColumn: View {
             .background(RoundedRectangle(cornerRadius: 8).fill(.white.opacity(focused ? 0.1 : 0.06)))
             .onChange(of: focused) { _, f in vm.isEditing = f }
             .onChange(of: vm.isExpanded) { _, open in if !open { focused = false } }
+
+            if settings.syncReminders && todos.access != .granted && !todos.isPreview {
+                Button {
+                    if todos.access == .denied { todos.openPrivacySettings() } else { todos.requestAccess() }
+                } label: {
+                    Label("Sync with Reminders", systemImage: "arrow.triangle.2.circlepath")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(np.accent)
+                }
+                .buttonStyle(.plain)
+            }
 
             if todos.items.isEmpty {
                 Text("Nothing on your list")

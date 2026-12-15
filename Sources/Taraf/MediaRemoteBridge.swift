@@ -42,9 +42,24 @@ final class MediaRemoteBridge {
     }
 
     func send(_ command: Command) {
+        run(Self.commandScript(command.rawValue))
+    }
+
+    /// Jumps the current song to a point, in seconds.
+    func seek(to seconds: Double) {
+        run("""
+        ObjC.import('Foundation');
+        $.NSBundle.bundleWithPath('/System/Library/PrivateFrameworks/MediaRemote.framework/').load;
+        ObjC.bindFunction('MRMediaRemoteSetElapsedTime', ['void', ['double']]);
+        $.MRMediaRemoteSetElapsedTime(\(max(0, seconds)));
+        delay(0.5);
+        """)
+    }
+
+    private func run(_ script: String) {
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
-        p.arguments = ["-l", "JavaScript", "-e", Self.commandScript(command.rawValue)]
+        p.arguments = ["-l", "JavaScript", "-e", script]
         p.standardOutput = FileHandle.nullDevice
         p.standardError = FileHandle.nullDevice
         try? p.run()

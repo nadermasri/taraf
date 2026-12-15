@@ -7,14 +7,14 @@ final class OnboardingWindowController {
     private var window: NSWindow?
     private let doneKey = "onboardingDone"
 
-    func showIfNeeded(calendar: CalendarService) {
+    func showIfNeeded(calendar: CalendarService, todos: TodoStore) {
         guard !UserDefaults.standard.bool(forKey: doneKey) else { return }
-        show(calendar: calendar)
+        show(calendar: calendar, todos: todos)
     }
 
-    func show(calendar: CalendarService) {
+    func show(calendar: CalendarService, todos: TodoStore) {
         if window == nil {
-            let view = OnboardingView(calendar: calendar) { [weak self] in self?.finish() }
+            let view = OnboardingView(calendar: calendar, todos: todos) { [weak self] in self?.finish() }
                 .environmentObject(AppSettings.shared)
             let w = NSWindow(contentViewController: NSHostingController(rootView: view))
             w.styleMask = [.titled, .closable, .fullSizeContentView]
@@ -37,6 +37,7 @@ final class OnboardingWindowController {
 
 struct OnboardingView: View {
     @ObservedObject var calendar: CalendarService
+    @ObservedObject var todos: TodoStore
     let onFinish: () -> Void
     @EnvironmentObject var settings: AppSettings
     @State private var step = 0
@@ -137,6 +138,11 @@ struct OnboardingView: View {
                           detail: "Upcoming meetings and a countdown before they start.",
                           granted: calendar.access == .granted,
                           action: calendar.access == .denied ? calendar.openPrivacySettings : calendar.requestAccess)
+
+            PermissionRow(icon: "checklist", title: "Reminders",
+                          detail: "Your to-dos sync with the Reminders app and your iPhone.",
+                          granted: todos.access == .granted,
+                          action: todos.access == .denied ? todos.openPrivacySettings : todos.requestAccess)
 
             PermissionRow(icon: "speaker.wave.2.fill", title: "Volume & brightness keys",
                           detail: "Show volume and brightness in the notch instead of the macOS pop-up. Needs Accessibility.",

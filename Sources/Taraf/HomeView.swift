@@ -84,26 +84,21 @@ struct NowPlayingCard: View {
 
 struct ProgressRow: View {
     @EnvironmentObject var np: NowPlayingService
+    @State private var hovering = false
+    /// Where you're dragging to, 0...1, while the finger is down.
+    @State private var scrub: Double?
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 0.5)) { context in
-            let pos = np.currentPosition(at: context.date)
+            let live = np.currentPosition(at: context.date)
+            let pos = scrub.map { $0 * np.duration } ?? live
             let fraction = np.duration > 0 ? pos / np.duration : 0
             HStack(spacing: 8) {
                 Text(format(pos))
+                    .foregroundStyle(.white.opacity(scrub == nil ? 0.5 : 0.9))
                 if np.duration > 0 {
-                GeometryReader { geo in
-                    ZStack(alignment: .leading) {
-                        Capsule().fill(.white.opacity(0.15))
-                        Capsule()
-                            .fill(LinearGradient(colors: [np.accent.opacity(0.7), np.accent],
-                                                 startPoint: .leading, endPoint: .trailing))
-                            .frame(width: max(4, geo.size.width * fraction))
-                            .shadow(color: np.accent.opacity(0.6), radius: 4)
-                    }
-                }
-                .frame(height: 4)
-                Text("-" + format(max(np.duration - pos, 0)))
+                    bar(fraction)
+                    Text("-" + format(max(np.duration - pos, 0)))
                 } else {
                     Spacer()
                 }
@@ -111,8 +106,46 @@ struct ProgressRow: View {
             .font(.system(size: 10, weight: .medium, design: .rounded))
             .monospacedDigit()
             .foregroundStyle(.white.opacity(0.5))
-            .animation(.linear(duration: 0.5), value: fraction)
+            .animation(scrub == nil ? .linear(duration: 0.5) : nil, value: fraction)
         }
+    }
+
+    private func bar(_ fraction: Double) -> some View {
+        let active = hovering || scrub != nil
+        return GeometryReader { geo in
+            let width = geo.size.width
+            ZStack(alignment: .leading) {
+                Capsule().fill(.white.opacity(0.15))
+                Capsule()
+                    .fill(LinearGradient(colors: [np.accent.opacity(0.7), np.accent],
+                                         startPoint: .leading, endPoint: .trailing))
+                    .frame(width: max(4, width * fraction))
+                    .shadow(color: np.accent.opacity(0.6), radius: 4)
+                Circle()
+                    .fill(.white)
+                    .frame(width: 10, height: 10)
+                    .shadow(color: .black.opacity(0.4), radius: 2)
+                    .offset(x: width * fraction - 5)
+                    .opacity(active ? 1 : 0)
+                    .scaleEffect(active ? 1 : 0.4)
+            }
+            .frame(height: active ? 6 : 4)
+            .frame(maxHeight: .infinity)
+            // Easier to grab than the thin line itself.
+            .contentShape(Rectangle())
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { g in scrub = min(max(g.location.x / width, 0), 1) }
+                    .onEnded { g in
+                        let f = min(max(g.location.x / width, 0), 1)
+                        np.seek(to: f * np.duration)
+                        scrub = nil
+                    }
+            )
+        }
+        .frame(height: 14)
+        .onHover { h in withAnimation(.spring(response: 0.25)) { hovering = h } }
+        .animation(.spring(response: 0.25), value: active)
     }
 
     private func format(_ seconds: Double) -> String {
