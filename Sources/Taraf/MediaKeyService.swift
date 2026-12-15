@@ -223,11 +223,41 @@ final class VolumeWatcher {
         device = AudioObjectID(kAudioObjectUnknown)
     }
 
+    private var pending: DispatchWorkItem?
+
     private func check() {
         let now = (level: Volume.level, muted: Volume.muted)
         defer { last = now }
         guard let last, abs(now.level - last.level) > 0.001 || now.muted != last.muted else { return }
-        onChange?(now.level, now.muted)
+        // Headphone buttons make macOS show its own pop-up, which apps can't hide.
+        // Give it a moment to appear, and only show Taraf's if macOS didn't, so
+        // there is never a double pop-up.
+        pending?.cancel()
+        var tries = 0
+        func decide() {
+            tries += 1
+            if Self.systemVolumeHUDVisible() { return }
+            if tries < 3 {
+                let work = DispatchWorkItem { decide() }
+                pending = work
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.08, execute: work)
+            } else {
+                onChange?(Volume.level, Volume.muted)
+            }
+        }
+        decide()
+    }
+
+    /// The macOS volume/brightness pop-up: a small MenuBarAgent window under the menu bar.
+    static func systemVolumeHUDVisible() -> Bool {
+        let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+        return list.contains { w in
+            guard (w[kCGWindowOwnerName as String] as? String) == "MenuBarAgent",
+                  let layer = w[kCGWindowLayer as String] as? Int, layer >= 100,
+                  let b = w[kCGWindowBounds as String] as? [String: Double],
+                  let height = b["Height"], let width = b["Width"] else { return false }
+            return height < 260 && width < 500
+        }
     }
 }
 
