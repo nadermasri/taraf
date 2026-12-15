@@ -140,6 +140,8 @@ struct ExpandedView: View {
                 switch vm.tab {
                 case .home: HomeView().transition(slide)
                 case .today: TodayView().transition(slide)
+                case .notes: NotesView().transition(slide)
+                case .shortcuts: ShortcutsView().transition(slide)
                 case .clipboard: ClipboardView().transition(slide)
                 case .shelf: ShelfView().transition(slide)
                 case .mirror: MirrorView().transition(slide)
@@ -164,7 +166,8 @@ struct HeaderBar: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            HStack(spacing: 4) {
+            let crowded = vm.visibleTabs.count > 6
+            HStack(spacing: crowded ? 1 : 4) {
                 ForEach(vm.visibleTabs, id: \.self) { tab in
                     Button {
                         vm.select(tab)
@@ -172,7 +175,7 @@ struct HeaderBar: View {
                         Image(systemName: tab.icon)
                             .font(.system(size: 11, weight: .semibold))
                             .foregroundStyle(vm.tab == tab ? .white : .white.opacity(0.45))
-                            .frame(width: 30, height: 22)
+                            .frame(width: crowded ? 26 : 30, height: 22)
                             .background {
                                 if vm.tab == tab {
                                     Capsule()

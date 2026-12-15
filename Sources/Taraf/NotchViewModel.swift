@@ -2,12 +2,14 @@ import SwiftUI
 
 final class NotchViewModel: ObservableObject {
     enum Tab: String, CaseIterable {
-        case home, today, clipboard, shelf, mirror
+        case home, today, notes, clipboard, shelf, shortcuts, mirror
 
         var icon: String {
             switch self {
             case .home: return "house.fill"
             case .today: return "calendar"
+            case .notes: return "note.text"
+            case .shortcuts: return "command"
             case .clipboard: return "doc.on.clipboard.fill"
             case .shelf: return "tray.full.fill"
             case .mirror: return "camera.fill"
@@ -33,6 +35,8 @@ final class NotchViewModel: ObservableObject {
             switch tab {
             case .home: return true
             case .today: return s.showTodayTab
+            case .notes: return s.showNotesTab
+            case .shortcuts: return s.showShortcutsTab
             case .clipboard: return s.showClipboardTab
             case .shelf: return s.showShelfTab
             case .mirror: return s.showMirrorTab

@@ -37,6 +37,18 @@ The last 30 things you copied. Click one to copy it again. Passwords from passwo
 
 <img src="docs/images/clipboard.png" width="860" alt="Clipboard tab">
 
+### 🗒️ Sticky notes *(optional)*
+Coloured notes you type straight into. Click **New note**, write, and it stays there between restarts. Hover a note to change its colour or delete it.
+
+<img src="docs/images/notes.png" width="860" alt="Sticky notes tab">
+
+### ⌘ Keyboard shortcuts *(optional)*
+Over 100 Mac shortcuts in seven groups: essentials, screenshots, text, windows, Finder, browser and system. Search by what you want to do ("screenshot", "hidden files") or by the keys ("cmd shift 4").
+
+<img src="docs/images/shortcuts.png" width="860" alt="Keyboard shortcuts tab">
+
+Turn both on in **Settings → Tabs**.
+
 ### ✨ Pop-ups from the notch
 
 | Volume & brightness | Charging | Headphones |
@@ -48,7 +60,7 @@ The last 30 things you copied. Click one to copy it again. Passwords from passwo
 - **Shelf**: drop files on the notch to keep them handy, drag them back out, or AirDrop them.
 - **Mirror**: a quick camera check before calls. The camera only runs while the tab is open.
 - **Swipe** sideways with two fingers on the open notch to switch tabs.
-- **Settings**: accent colour, hover delay, which tabs to show, and every pop-up can be switched off.
+- **Settings**: accent colour, hover delay, which tabs to show, and every pop-up can be switched off, all organised into sections in a sidebar.
 - **Updates itself** when a new version is released.
 - Works on Macs **without a notch** too: Taraf draws a small one in the menu bar.
 

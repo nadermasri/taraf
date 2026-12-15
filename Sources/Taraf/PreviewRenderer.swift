@@ -56,6 +56,12 @@ enum PreviewRenderer {
                     .environmentObject(cal)
                     .environmentObject(todos)
                     .environmentObject(clips)
+                    .environmentObject(NotesStore(preview: [
+                        .init(text: "Call the landlord about the heating 🔥", color: .yellow),
+                        .init(text: "Gift ideas\n• noise-cancelling headphones\n• a good book", color: .pink),
+                        .init(text: "Wi-Fi at the café:\nbeirut-guest", color: .blue),
+                        .init(text: "Ship Taraf 0.2 ✨", color: .green),
+                    ]))
             }
             // Draw in a real (off-screen) window so text fields and lists render like the app.
             let host = NSHostingView(rootView: scene.environment(\.colorScheme, .dark)
@@ -84,6 +90,8 @@ enum PreviewRenderer {
         render("home", height: 300) { $0.isExpanded = true; $0.tab = .home }
         render("today", height: 300) { $0.isExpanded = true; $0.tab = .today }
         render("clipboard", height: 300) { $0.isExpanded = true; $0.tab = .clipboard }
+        render("notes", height: 300) { $0.isExpanded = true; $0.tab = .notes }
+        render("shortcuts", height: 300) { $0.isExpanded = true; $0.tab = .shortcuts }
         render("closed-music", width: 620, height: 64) { _ in }
         render("airpods", width: 620, height: 128) {
             $0.show(.device(.init(name: "AirPods Pro", symbol: "airpodspro", connected: true,

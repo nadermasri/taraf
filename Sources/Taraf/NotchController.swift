@@ -43,6 +43,7 @@ final class NotchController {
     let settings = AppSettings.shared
     let calendar = CalendarService()
     let todos = TodoStore()
+    let notes = NotesStore()
     let clipboard = ClipboardStore()
     let mediaKeys = MediaKeyService()
     let bluetooth = BluetoothService()
@@ -68,6 +69,7 @@ final class NotchController {
             .environmentObject(settings)
             .environmentObject(calendar)
             .environmentObject(todos)
+            .environmentObject(notes)
             .environmentObject(clipboard)
 
         let host = NSHostingView(rootView: root)
@@ -194,6 +196,8 @@ final class NotchController {
 
         // The shelf scrolls sideways itself once it's full; leave it alone there.
         if vm.tab == .shelf && shelf.items.count > 5 { return false }
+        // The notes row scrolls sideways once it is wider than the panel.
+        if vm.tab == .notes && notes.notes.count > 3 { return false }
 
         let dx = event.scrollingDeltaX
         guard abs(dx) > abs(event.scrollingDeltaY) else { return false }
