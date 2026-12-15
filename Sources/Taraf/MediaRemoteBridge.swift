@@ -15,6 +15,8 @@ final class MediaRemoteBridge {
         var duration: Double?
         var elapsed: Double?
         var bundle: String?
+        /// False when the player ignores "jump to a position" (Anghami).
+        var canSeek: Bool?
         var artwork: String?   // base64, only sent when it changes
         var error: String?
     }
@@ -155,6 +157,14 @@ final class MediaRemoteBridge {
         }
         var path = R.localNowPlayingPlayerPath;
         if (some(path) && some(path.client)) o.bundle = ObjC.unwrap(path.client.bundleIdentifier);
+        var cmds = R.localSupportedCommands;
+        if (some(cmds)) {
+          o.canSeek = false;
+          for (var i = 0; i < cmds.count; i++) {
+            var d = ObjC.unwrap(cmds.objectAtIndex(i).description);
+            if (/PlaybackPosition|SeekTo/i.test(d) && /enabled = 1/.test(d)) { o.canSeek = true; break; }
+          }
+        }
       } catch (e) { o.error = String(e); }
       out.writeData($(JSON.stringify(o) + '\n').dataUsingEncoding($.NSUTF8StringEncoding));
       delay(1);

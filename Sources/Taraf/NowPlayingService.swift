@@ -10,6 +10,8 @@ final class NowPlayingService: ObservableObject {
     @Published private(set) var album = ""
     @Published private(set) var isPlaying = false
     @Published private(set) var duration: Double = 0
+    /// Whether the player accepts jumps to a position. Anghami doesn't.
+    @Published private(set) var canSeek = true
     @Published private(set) var artwork: NSImage?
     @Published private(set) var albumAccent: Color = AppSettings.AccentStyle.violet.color
 
@@ -76,6 +78,8 @@ final class NowPlayingService: ObservableObject {
             return
         }
         emptyCount = 0
+        let seekable = s.canSeek ?? true
+        if seekable != canSeek { canSeek = seekable }
 
         let key = "\(s.bundle ?? "")|\(t)|\(s.artist ?? "")"
         let newTrack = key != trackKey

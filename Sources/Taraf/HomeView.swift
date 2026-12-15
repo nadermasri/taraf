@@ -111,7 +111,7 @@ struct ProgressRow: View {
     }
 
     private func bar(_ fraction: Double) -> some View {
-        let active = hovering || scrub != nil
+        let active = np.canSeek && (hovering || scrub != nil)
         return GeometryReader { geo in
             let width = geo.size.width
             ZStack(alignment: .leading) {
@@ -133,7 +133,7 @@ struct ProgressRow: View {
             .frame(maxHeight: .infinity)
             // Easier to grab than the thin line itself.
             .contentShape(Rectangle())
-            .gesture(
+            .gesture(np.canSeek ?
                 DragGesture(minimumDistance: 0)
                     .onChanged { g in scrub = min(max(g.location.x / width, 0), 1) }
                     .onEnded { g in
@@ -141,9 +141,11 @@ struct ProgressRow: View {
                         np.seek(to: f * np.duration)
                         scrub = nil
                     }
+                : nil
             )
         }
         .frame(height: 14)
+        .help(np.canSeek ? "" : "\(np.appName ?? "This player") doesn't let other apps jump within a song")
         .onHover { h in withAnimation(.spring(response: 0.25)) { hovering = h } }
         .animation(.spring(response: 0.25), value: active)
     }

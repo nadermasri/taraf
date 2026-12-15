@@ -117,7 +117,7 @@ A short welcome guide walks you through these on first launch. All are optional,
 - **Switch tabs**: click the icons on the left, or swipe sideways with two fingers.
 - **Keep a file**: drag it onto the notch, and it lands on the Shelf.
 - **Add a to-do**: type in the Today tab and press Return. Click anywhere else, or press Esc, to close. Pick which Reminders list to use in Settings → To-dos.
-- **Jump in a song**: drag along the progress bar.
+- **Jump in a song**: drag along the progress bar. This works with players that allow it, like Apple Music, Spotify and YouTube; Anghami doesn't let other apps jump within a song yet.
 - **Settings**: the gear in the open notch, or the ✦ icon in the menu bar → Settings… (⌘,).
 
 ## Privacy
