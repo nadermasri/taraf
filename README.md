@@ -28,7 +28,7 @@ While music plays, the closed notch shows the cover and moving equalizer bars:
 <img src="docs/images/closed-music.png" width="560" alt="Closed notch with album art and equalizer bars">
 
 ### 📅 Today: calendar and to-dos
-Your next meetings from the Calendar app (iCloud, Google, Outlook…), with a **Join** button for Zoom, Meet, Teams and Webex links. Next to it is your to-do list, synced with Apple Reminders, so anything you add in the notch shows up on your iPhone and the other way round. Ten minutes before a meeting, the notch starts counting down.
+Your next meetings from Google Calendar, Outlook, iCloud or any calendar link, with a **Join** button for Zoom, Meet, Teams and Webex links. Next to it is your to-do list, synced with Apple Reminders, so anything you add in the notch shows up on your iPhone and the other way round. Ten minutes before a meeting, the notch starts counting down.
 
 <img src="docs/images/today.png" width="860" alt="Today tab with events and to-dos">
 
@@ -60,6 +60,7 @@ Turn both on in **Settings → Tabs**.
 - **Shelf**: drop files on the notch to keep them handy, drag them back out, or AirDrop them.
 - **Mirror**: a quick camera check before calls. The camera only runs while the tab is open.
 - **Swipe** sideways with two fingers on the open notch to switch tabs.
+- **Any calendar**: connect Google, Outlook or iCloud in **Settings → Calendar**, choose which calendars appear, or paste any iCal link (school, sports, holidays, a shared work calendar).
 - **Settings**: accent colour, hover delay, which tabs to show, and every pop-up can be switched off, all organised into sections in a sidebar.
 - **Updates itself** when a new version is released.
 - Works on Macs **without a notch** too: Taraf draws a small one in the menu bar.

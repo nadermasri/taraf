@@ -38,6 +38,14 @@ final class AppSettings: ObservableObject {
     @Published var showGreeting: Bool { didSet { save(showGreeting, "showGreeting") } }
     @Published var showTodayTab: Bool { didSet { save(showTodayTab, "showTodayTab") } }
     @Published var showClipboardTab: Bool { didSet { save(showClipboardTab, "showClipboardTab") } }
+    /// Calendars from the macOS Calendar app (iCloud, Google, Exchange accounts…).
+    @Published var useSystemCalendars: Bool { didSet { save(useSystemCalendars, "useSystemCalendars") } }
+    /// Calendar-app calendars you switched off in Settings.
+    @Published var hiddenCalendarIDs: [String] { didSet { save(hiddenCalendarIDs, "hiddenCalendarIDs") } }
+    /// Calendars added by link (.ics / webcal).
+    @Published var calendarFeeds: [CalendarFeed] {
+        didSet { UserDefaults.standard.set(try? JSONEncoder().encode(calendarFeeds), forKey: "calendarFeeds") }
+    }
     @Published var meetingCountdown: Bool { didSet { save(meetingCountdown, "meetingCountdown") } }
     @Published var meetingLeadMinutes: Int { didSet { save(meetingLeadMinutes, "meetingLeadMinutes") } }
     @Published var syncReminders: Bool { didSet { save(syncReminders, "syncReminders") } }
@@ -61,6 +69,9 @@ final class AppSettings: ObservableObject {
         showGreeting = d.object(forKey: "showGreeting") as? Bool ?? true
         showTodayTab = d.object(forKey: "showTodayTab") as? Bool ?? true
         showClipboardTab = d.object(forKey: "showClipboardTab") as? Bool ?? true
+        useSystemCalendars = d.object(forKey: "useSystemCalendars") as? Bool ?? true
+        hiddenCalendarIDs = d.stringArray(forKey: "hiddenCalendarIDs") ?? []
+        calendarFeeds = d.data(forKey: "calendarFeeds").flatMap { try? JSONDecoder().decode([CalendarFeed].self, from: $0) } ?? []
         meetingCountdown = d.object(forKey: "meetingCountdown") as? Bool ?? true
         meetingLeadMinutes = d.object(forKey: "meetingLeadMinutes") as? Int ?? 10
         syncReminders = d.object(forKey: "syncReminders") as? Bool ?? true
@@ -76,4 +87,15 @@ final class AppSettings: ObservableObject {
     private func save(_ value: Any, _ key: String) {
         UserDefaults.standard.set(value, forKey: key)
     }
+}
+
+/// A calendar added by its link, e.g. Google's "secret address in iCal format".
+struct CalendarFeed: Codable, Identifiable, Equatable {
+    var id = UUID()
+    var name: String
+    var url: String
+    var colorIndex: Int
+
+    static let palette: [Color] = [.blue, .green, .orange, .pink, .purple, .teal, .red, .yellow]
+    var color: Color { Self.palette[colorIndex % Self.palette.count] }
 }

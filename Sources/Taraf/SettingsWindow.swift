@@ -6,10 +6,11 @@ final class SettingsWindowController {
     private var window: NSWindow?
     /// Set by NotchController so Settings can show your Reminders lists.
     var todos: TodoStore?
+    var calendar: CalendarService?
 
     func show() {
         if window == nil {
-            let host = NSHostingController(rootView: SettingsView(todos: todos ?? TodoStore(preview: []))
+            let host = NSHostingController(rootView: SettingsView(todos: todos ?? TodoStore(preview: []), calendar: calendar ?? CalendarService())
                 .environmentObject(AppSettings.shared))
             let w = NSWindow(contentViewController: host)
             w.title = "Taraf Settings"
@@ -33,7 +34,8 @@ struct SettingsView: View {
         case appearance = "Appearance"
         case tabs = "Tabs"
         case popups = "Pop-ups"
-        case today = "Calendar & To-dos"
+        case calendar = "Calendar"
+        case todos = "To-dos"
         case music = "Music"
         case about = "About"
 
@@ -45,7 +47,8 @@ struct SettingsView: View {
             case .appearance: return "paintpalette.fill"
             case .tabs: return "square.grid.2x2.fill"
             case .popups: return "rectangle.topthird.inset.filled"
-            case .today: return "calendar"
+            case .calendar: return "calendar"
+            case .todos: return "checklist"
             case .music: return "music.note"
             case .about: return "info.circle.fill"
             }
@@ -57,7 +60,8 @@ struct SettingsView: View {
             case .appearance: return .pink
             case .tabs: return .blue
             case .popups: return .orange
-            case .today: return .red
+            case .calendar: return .red
+            case .todos: return .green
             case .music: return .purple
             case .about: return .teal
             }
@@ -66,6 +70,7 @@ struct SettingsView: View {
 
     @EnvironmentObject var settings: AppSettings
     @ObservedObject var todos: TodoStore
+    @ObservedObject var calendar: CalendarService
     @State private var pane: Pane? = .general
 
     var body: some View {
@@ -102,7 +107,8 @@ struct SettingsView: View {
                 case .appearance: AppearancePane()
                 case .tabs: TabsPane()
                 case .popups: PopupsPane()
-                case .today: TodayPane(todos: todos)
+                case .calendar: CalendarPane(calendar: calendar)
+                case .todos: TodosPane(todos: todos)
                 case .music: MusicPane()
                 case .about: AboutPane()
                 }
@@ -175,7 +181,7 @@ private struct AppearancePane: View {
                     }
                 }
             } footer: {
-                Text("“Album art” picks up the colour of the song that's playing.")
+                Text("“Album art” picks up the colour of the song that's playing.").footnoteStyle()
             }
             Section("Show") {
                 Toggle("Greeting", isOn: $settings.showGreeting)
@@ -200,7 +206,7 @@ private struct TabsPane: View {
                 tabRow("command", "Keyboard Shortcuts", "Searchable list of Mac shortcuts", isOn: $settings.showShortcutsTab)
                 tabRow("camera.fill", "Mirror", "Camera preview before a call", isOn: $settings.showMirrorTab)
             } footer: {
-                Text("Tabs appear in the open notch in this order. Clipboard history stays in memory only and skips passwords copied from password managers.")
+                Text("Tabs appear in the open notch in this order. Clipboard history stays in memory only and skips passwords copied from password managers.").footnoteStyle()
             }
         }
     }
@@ -233,23 +239,18 @@ private struct PopupsPane: View {
             Section {
                 Toggle("Replace the macOS volume & brightness pop-up", isOn: $settings.replaceSystemHUD)
             } footer: {
-                Text("Needs Accessibility permission, so Taraf can see the volume and brightness keys. macOS will ask the first time.")
+                Text("Needs Accessibility permission, so Taraf can see the volume and brightness keys. macOS will ask the first time.").footnoteStyle()
             }
         }
     }
 }
 
-private struct TodayPane: View {
+private struct TodosPane: View {
     @EnvironmentObject var settings: AppSettings
     @ObservedObject var todos: TodoStore
 
     var body: some View {
         Form {
-            Section("Meetings") {
-                Toggle("Count down to meetings in the closed notch", isOn: $settings.meetingCountdown)
-                Stepper("Start \(settings.meetingLeadMinutes) min before", value: $settings.meetingLeadMinutes, in: 1...30)
-                    .disabled(!settings.meetingCountdown)
-            }
             Section {
                 Toggle("Sync to-dos with Apple Reminders", isOn: $settings.syncReminders)
                 if settings.syncReminders {
@@ -268,7 +269,7 @@ private struct TodayPane: View {
             } header: {
                 Text("To-dos")
             } footer: {
-                Text("Your to-dos become a Reminders list, so they sync through iCloud with your iPhone, iPad and the Reminders app. Ticking one in Taraf completes it everywhere.")
+                Text("Your to-dos become a Reminders list, so they sync through iCloud with your iPhone, iPad and the Reminders app. Ticking one in Taraf completes it everywhere.").footnoteStyle()
             }
         }
     }
@@ -282,7 +283,7 @@ private struct MusicPane: View {
             Section {
                 Toggle("Find missing album art online", isOn: $settings.fetchArtworkOnline)
             } footer: {
-                Text("Works with Anghami, Spotify, Apple Music and browsers. Anghami doesn't share album covers with macOS, so Taraf looks them up in the iTunes catalogue using the song title and artist.")
+                Text("Works with Anghami, Spotify, Apple Music and browsers. Anghami doesn't share album covers with macOS, so Taraf looks them up in the iTunes catalogue using the song title and artist.").footnoteStyle()
             }
         }
     }

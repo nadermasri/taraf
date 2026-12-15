@@ -1,8 +1,10 @@
 import AppKit
+import Combine
 import EventKit
 import SwiftUI
 
-/// Today's and tomorrow's events from the Calendar app (iCloud, Google, Exchange…).
+/// Today's and tomorrow's events from the Calendar app (iCloud, Google, Exchange…)
+/// and from calendars added by link.
 final class CalendarService: ObservableObject {
     enum Access { case notDetermined, granted, denied }
 
@@ -22,6 +24,31 @@ final class CalendarService: ObservableObject {
     /// The next timed event if it starts soon (or just started): drives the closed-notch countdown.
     @Published private(set) var soonEvent: Event?
 
+    /// Calendar-app accounts and their calendars, for Settings.
+    struct Account: Identifiable {
+        let id: String
+        let title: String
+        let calendars: [Cal]
+    }
+    struct Cal: Identifiable {
+        let id: String
+        let title: String
+        let color: Color
+    }
+    @Published private(set) var accounts: [Account] = []
+
+    enum FeedStatus: Equatable { case loading, ok(Int), failed(String) }
+    @Published private(set) var feedStatus: [UUID: FeedStatus] = [:]
+    private var feedText: [UUID: String] = [:]
+    private var feedTimer: Timer?
+    private var watching = Set<AnyCancellable>()
+
+    /// What the Today tab shows: asks for permission only when the Calendar app is the only source.
+    var viewAccess: Access {
+        if !settings.useSystemCalendars || !settings.calendarFeeds.isEmpty { return .granted }
+        return access
+    }
+
     private let store = EKEventStore()
     private let settings = AppSettings.shared
     private var timer: Timer?
@@ -34,7 +61,29 @@ final class CalendarService: ObservableObject {
         timer = Timer.scheduledTimer(withTimeInterval: 15, repeats: true) { [weak self] _ in
             self?.tick()
         }
+        feedTimer = Timer.scheduledTimer(withTimeInterval: 15 * 60, repeats: true) { [weak self] _ in
+            self?.refreshFeeds()
+        }
+        settings.$useSystemCalendars.combineLatest(settings.$hiddenCalendarIDs)
+            .dropFirst()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.reload() }
+            .store(in: &watching)
+        settings.$calendarFeeds
+            .dropFirst()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] feeds in
+                guard let self else { return }
+                // Forget removed feeds, fetch new ones.
+                let ids = Set(feeds.map(\.id))
+                self.feedText = self.feedText.filter { ids.contains($0.key) }
+                self.feedStatus = self.feedStatus.filter { ids.contains($0.key) }
+                for f in feeds where self.feedText[f.id] == nil { self.fetch(f) }
+                self.reload()
+            }
+            .store(in: &watching)
         reload()
+        refreshFeeds()
     }
 
     /// Sample events (used to render README screenshots).
@@ -79,29 +128,51 @@ final class CalendarService: ObservableObject {
     }
 
     func reload() {
-        guard access == .granted else {
-            events = []
-            soonEvent = nil
-            return
-        }
         let cal = Calendar.current
         let startOfToday = cal.startOfDay(for: Date())
         guard let end = cal.date(byAdding: .day, value: 2, to: startOfToday) else { return }
-        let predicate = store.predicateForEvents(withStart: startOfToday, end: end, calendars: nil)
         let now = Date()
+        var found: [Event] = []
 
-        events = store.events(matching: predicate)
-            .filter { $0.endDate > now && $0.status != .canceled }
-            .map { e in
-                Event(id: e.calendarItemIdentifier + "\(e.startDate.timeIntervalSince1970)",
-                      title: e.title ?? "Untitled",
-                      start: e.startDate,
-                      end: e.endDate,
-                      isAllDay: e.isAllDay,
-                      color: Color(cgColor: e.calendar.cgColor ?? NSColor.systemBlue.cgColor),
-                      location: e.location?.isEmpty == false ? e.location : nil,
-                      meetingURL: Self.meetingLink(in: e))
+        if access == .granted {
+            loadAccounts()
+            if settings.useSystemCalendars {
+                let hidden = Set(settings.hiddenCalendarIDs)
+                let shown = store.calendars(for: .event).filter { !hidden.contains($0.calendarIdentifier) }
+                if !shown.isEmpty {
+                    let predicate = store.predicateForEvents(withStart: startOfToday, end: end, calendars: shown)
+                    found += store.events(matching: predicate)
+                        .filter { $0.status != .canceled }
+                        .map { e in
+                            Event(id: e.calendarItemIdentifier + "\(e.startDate.timeIntervalSince1970)",
+                                  title: e.title ?? "Untitled",
+                                  start: e.startDate,
+                                  end: e.endDate,
+                                  isAllDay: e.isAllDay,
+                                  color: Color(cgColor: e.calendar.cgColor ?? NSColor.systemBlue.cgColor),
+                                  location: e.location?.isEmpty == false ? e.location : nil,
+                                  meetingURL: Self.meetingLink(url: e.url, texts: [e.location, e.notes]))
+                        }
+                }
             }
+        }
+
+        for feed in settings.calendarFeeds {
+            guard let text = feedText[feed.id] else { continue }
+            found += ICSParser.occurrences(in: text, from: startOfToday, to: end).map { o in
+                Event(id: feed.id.uuidString + o.uid + "\(o.start.timeIntervalSince1970)",
+                      title: o.title,
+                      start: o.start,
+                      end: o.end,
+                      isAllDay: o.isAllDay,
+                      color: feed.color,
+                      location: o.location,
+                      meetingURL: Self.meetingLink(url: o.url, texts: [o.location, o.notes]))
+            }
+        }
+
+        events = found
+            .filter { $0.end > now }
             .sorted { a, b in
                 // Today before tomorrow; all-day first within a day.
                 let da = cal.startOfDay(for: max(a.start, startOfToday)), db = cal.startOfDay(for: max(b.start, startOfToday))
@@ -128,14 +199,136 @@ final class CalendarService: ObservableObject {
         if next != soonEvent { soonEvent = next }
     }
 
+    // MARK: - Calendar-app accounts
+
+    private func loadAccounts() {
+        let grouped = Dictionary(grouping: store.calendars(for: .event)) { $0.source.sourceIdentifier }
+        accounts = grouped.compactMap { id, cals in
+            guard let source = cals.first?.source else { return nil }
+            return Account(id: id, title: Self.accountTitle(source),
+                           calendars: cals.sorted { $0.title < $1.title }.map {
+                               Cal(id: $0.calendarIdentifier, title: $0.title,
+                                   color: Color(cgColor: $0.cgColor ?? NSColor.systemBlue.cgColor))
+                           })
+        }
+        .sorted { $0.title < $1.title }
+    }
+
+    private static func accountTitle(_ s: EKSource) -> String {
+        switch s.sourceType {
+        case .local: return "On My Mac"
+        case .subscribed: return "Subscribed"
+        case .birthdays: return "Other"
+        default: return s.title
+        }
+    }
+
+    /// Opens System Settings → Internet Accounts, where Google, Outlook, Yahoo and iCloud are added.
+    func openInternetAccounts() {
+        if let url = URL(string: "x-apple.systempreferences:com.apple.Internet-Accounts-Settings.extension") {
+            NSWorkspace.shared.open(url)
+        }
+    }
+
+    // MARK: - Calendars added by link
+
+    /// webcal:// → https://, and tidies pasted spaces.
+    static func normalised(_ link: String) -> URL? {
+        var s = link.trimmingCharacters(in: .whitespacesAndNewlines)
+        if s.lowercased().hasPrefix("webcal://") { s = "https://" + s.dropFirst(9) }
+        if s.lowercased().hasPrefix("webcals://") { s = "https://" + s.dropFirst(10) }
+        guard let url = URL(string: s), url.scheme == "https" || url.scheme == "http", url.host != nil else { return nil }
+        return url
+    }
+
+    /// Checks a pasted link and adds it. Calls back with an error message if it isn't a calendar.
+    func addFeed(link: String, name: String, completion: @escaping (String?) -> Void) {
+        guard let url = Self.normalised(link) else {
+            completion("That doesn't look like a calendar link. It usually starts with https:// or webcal:// and ends in .ics.")
+            return
+        }
+        download(url) { [weak self] result in
+            guard let self else { return }
+            switch result {
+            case .failure(let message):
+                completion(message)
+            case .success(let text):
+                let trimmed = name.trimmingCharacters(in: .whitespaces)
+                let feed = CalendarFeed(name: trimmed.isEmpty ? (Self.calendarName(in: text) ?? url.host ?? "Calendar") : trimmed,
+                                        url: url.absoluteString,
+                                        colorIndex: self.settings.calendarFeeds.count)
+                self.feedText[feed.id] = text
+                self.feedStatus[feed.id] = .ok(text.components(separatedBy: "BEGIN:VEVENT").count - 1)
+                self.settings.calendarFeeds.append(feed)
+                completion(nil)
+            }
+        }
+    }
+
+    func removeFeed(_ feed: CalendarFeed) {
+        settings.calendarFeeds.removeAll { $0.id == feed.id }
+    }
+
+    func refreshFeeds() {
+        for f in settings.calendarFeeds { fetch(f) }
+    }
+
+    private func fetch(_ feed: CalendarFeed) {
+        guard let url = URL(string: feed.url) else { return }
+        if feedText[feed.id] == nil { feedStatus[feed.id] = .loading }
+        download(url) { [weak self] result in
+            guard let self, self.settings.calendarFeeds.contains(where: { $0.id == feed.id }) else { return }
+            switch result {
+            case .success(let text):
+                self.feedText[feed.id] = text
+                self.feedStatus[feed.id] = .ok(text.components(separatedBy: "BEGIN:VEVENT").count - 1)
+                self.reload()
+            case .failure(let message):
+                // Keep showing the last good copy if there is one.
+                if self.feedText[feed.id] == nil { self.feedStatus[feed.id] = .failed(message) }
+            }
+        }
+    }
+
+    private enum Download { case success(String), failure(String) }
+
+    private func download(_ url: URL, done: @escaping (Download) -> Void) {
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)
+        request.setValue("Taraf", forHTTPHeaderField: "User-Agent")
+        URLSession.shared.dataTask(with: request) { data, response, error in
+            let result: Download
+            if let error {
+                result = .failure("Couldn't reach the calendar: \(error.localizedDescription)")
+            } else if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
+                result = .failure(http.statusCode == 404 || http.statusCode == 403
+                    ? "The calendar wasn't found. The link may have been reset or made private."
+                    : "The calendar server answered with error \(http.statusCode).")
+            } else if let data, let text = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .isoLatin1),
+                      text.contains("BEGIN:VCALENDAR") {
+                result = .success(text)
+            } else {
+                result = .failure("That link opens a web page, not a calendar file. Look for the link labelled iCal or .ics.")
+            }
+            DispatchQueue.main.async { done(result) }
+        }.resume()
+    }
+
+    private static func calendarName(in text: String) -> String? {
+        for line in text.split(whereSeparator: \.isNewline) where line.hasPrefix("X-WR-CALNAME:") {
+            let name = line.dropFirst(13).trimmingCharacters(in: .whitespaces)
+            return name.isEmpty ? nil : ICSParser.unescape(name)
+        }
+        return nil
+    }
+
     private static let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue)
     private static let meetingHosts = ["zoom.us", "meet.google.com", "teams.microsoft.com", "teams.live.com", "webex.com", "facetime.apple.com", "whereby.com"]
 
     /// Finds a Zoom / Meet / Teams / Webex link in the event.
-    private static func meetingLink(in e: EKEvent) -> URL? {
+    private static func meetingLink(url: URL?, texts: [String?]) -> URL? {
         var candidates: [URL] = []
-        if let u = e.url { candidates.append(u) }
-        for text in [e.location, e.notes].compactMap({ $0 }) {
+        if let url { candidates.append(url) }
+        for text in texts.compactMap({ $0 }) {
             let range = NSRange(text.startIndex..., in: text)
             detector?.enumerateMatches(in: text, range: range) { m, _, _ in
                 if let u = m?.url { candidates.append(u) }

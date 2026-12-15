@@ -61,6 +61,7 @@ final class NotchController {
 
     init() {
         SettingsWindowController.shared.todos = todos
+        SettingsWindowController.shared.calendar = calendar
         let root = NotchRootView()
             .environmentObject(vm)
             .environmentObject(nowPlaying)

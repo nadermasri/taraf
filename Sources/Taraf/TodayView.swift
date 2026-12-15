@@ -22,7 +22,7 @@ struct EventsColumn: View {
     @EnvironmentObject var np: NowPlayingService
 
     var body: some View {
-        switch calendar.access {
+        switch calendar.viewAccess {
         case .notDetermined:
             permissionPrompt(text: "See your meetings here and get a countdown before they start.",
                              button: "Show my calendar") { calendar.requestAccess() }
