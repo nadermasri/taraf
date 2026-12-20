@@ -33,7 +33,7 @@ Your next meetings from Google Calendar, Outlook, iCloud or any calendar link, w
 <img src="docs/images/today.png" width="860" alt="Today tab with events and to-dos">
 
 ### 📋 Clipboard history
-The last 30 things you copied. Click one to copy it again. Passwords from password managers are skipped, and nothing is saved to disk.
+The last 30 things you copied. Click one to copy it again. Passwords are never recorded: anything copied in the Passwords app, Keychain Access or a password manager like 1Password or Bitwarden (including their menu bar pop-ups) is skipped. Right-click an item to stop recording any other app. Nothing is saved to disk.
 
 <img src="docs/images/clipboard.png" width="860" alt="Clipboard tab">
 
@@ -43,7 +43,7 @@ Coloured notes you type straight into. Click **New note**, write, and it stays t
 <img src="docs/images/notes.png" width="860" alt="Sticky notes tab">
 
 ### ⌘ Keyboard shortcuts *(optional)*
-Over 100 Mac shortcuts in seven groups: essentials, screenshots, text, windows, Finder, browser and system. Search by what you want to do ("screenshot", "hidden files") or by the keys ("cmd shift 4").
+Over 100 Mac shortcuts in seven groups: essentials, screenshots, text, windows, Finder, browser and system. Search by what you want to do ("screenshot", "hidden files") or by the keys ("cmd shift 4"). Add **your own shortcuts** too: press the keys to record them, or import the custom app shortcuts you made in System Settings. They show up first, under My Shortcuts.
 
 <img src="docs/images/shortcuts.png" width="860" alt="Keyboard shortcuts tab">
 
@@ -55,6 +55,8 @@ Turn both on in **Settings → Tabs**.
 |:---:|:---:|:---:|
 | <img src="docs/images/volume.png" width="280" alt="Volume HUD"> | <img src="docs/images/charging.png" width="280" alt="Charging"> | <img src="docs/images/airpods.png" width="280" alt="AirPods connected"> |
 | Replaces the macOS pop-up (optional) | Plugged in, unplugged, low battery | AirPods & Beats with battery levels |
+
+**Unlock wink**: a little face waits under the notch on the lock screen, then winks and turns into a check the moment you unlock. Right after you log in, it says "Welcome back".
 
 ### And more
 - **Shelf**: drop files on the notch to keep them handy, drag them back out, or AirDrop them.

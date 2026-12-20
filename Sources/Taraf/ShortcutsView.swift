@@ -6,8 +6,11 @@ struct Shortcut: Identifiable {
     let keys: [String]
     let action: String
     let category: Category
+    /// For your own shortcuts: the app they work in.
+    var app: String? = nil
 
     enum Category: String, CaseIterable, Identifiable {
+        case mine = "My Shortcuts"
         case essentials = "Essentials"
         case screenshots = "Screenshots"
         case text = "Text"
@@ -156,15 +159,31 @@ struct ShortcutsView: View {
     @EnvironmentObject var vm: NotchViewModel
     @EnvironmentObject var np: NowPlayingService
     @State private var query = ""
-    @State private var category: Shortcut.Category = .essentials
+    @EnvironmentObject var settings: AppSettings
+    @State private var category: Shortcut.Category?
     @FocusState private var focused: Bool
+
+    /// Your own shortcuts first, then the built-in list.
+    private var everything: [Shortcut] {
+        settings.customShortcuts.map { Shortcut(keys: $0.keys, action: $0.action, category: .mine, app: $0.app) } + Shortcut.all
+    }
+
+    private var categories: [Shortcut.Category] {
+        Shortcut.Category.allCases.filter { $0 != .mine || !settings.customShortcuts.isEmpty }
+    }
+
+    /// Opens on My Shortcuts when you have some.
+    private var shownCategory: Shortcut.Category {
+        if let category, categories.contains(category) { return category }
+        return settings.customShortcuts.isEmpty ? .essentials : .mine
+    }
 
     private var results: [Shortcut] {
         let q = query.trimmingCharacters(in: .whitespaces).lowercased()
-        guard !q.isEmpty else { return Shortcut.all.filter { $0.category == category } }
+        guard !q.isEmpty else { return everything.filter { $0.category == shownCategory } }
         let words = q.split(separator: " ").map(String.init)
-        return Shortcut.all.filter { s in
-            let haystack = (s.action + " " + s.category.rawValue + " " + s.keys.joined(separator: " ")).lowercased()
+        return everything.filter { s in
+            let haystack = (s.action + " " + s.category.rawValue + " " + (s.app ?? "") + " " + s.keys.joined(separator: " ")).lowercased()
             return words.allSatisfy { haystack.contains($0) || keyName($0).map(haystack.contains) == true }
         }
     }
@@ -194,19 +213,32 @@ struct ShortcutsView: View {
                 .frame(width: 160)
                 .background(RoundedRectangle(cornerRadius: 8).fill(.white.opacity(focused ? 0.1 : 0.06)))
 
+                Button {
+                    SettingsWindowController.shared.show(.shortcuts)
+                } label: {
+                    Image(systemName: "plus")
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundStyle(np.accent)
+                        .frame(width: 24, height: 24)
+                        .background(Circle().fill(.white.opacity(0.08)))
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .help("Add your own shortcuts")
+
                 if query.isEmpty {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 4) {
-                            ForEach(Shortcut.Category.allCases) { c in
+                            ForEach(categories) { c in
                                 Button {
                                     withAnimation(.spring(response: 0.3)) { category = c }
                                 } label: {
                                     Text(c.rawValue)
                                         .font(.system(size: 11, weight: .semibold))
-                                        .foregroundStyle(category == c ? .white : .white.opacity(0.45))
+                                        .foregroundStyle(shownCategory == c ? .white : .white.opacity(0.45))
                                         .padding(.horizontal, 8)
                                         .padding(.vertical, 4)
-                                        .background(Capsule().fill(.white.opacity(category == c ? 0.14 : 0)))
+                                        .background(Capsule().fill(.white.opacity(shownCategory == c ? 0.14 : 0)))
                                         .contentShape(Capsule())
                                 }
                                 .buttonStyle(.plain)
@@ -256,7 +288,12 @@ struct ShortcutRow: View {
                 .font(.system(size: 11.5, weight: .medium))
                 .foregroundStyle(.white.opacity(0.85))
                 .lineLimit(1)
-            if showCategory {
+            if let app = shortcut.app {
+                Text(app)
+                    .font(.system(size: 9.5, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.35))
+                    .lineLimit(1)
+            } else if showCategory {
                 Text(shortcut.category.rawValue)
                     .font(.system(size: 9.5, weight: .medium))
                     .foregroundStyle(.white.opacity(0.35))

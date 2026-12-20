@@ -58,9 +58,17 @@ final class AppSettings: ObservableObject {
     @Published var showShortcutsTab: Bool { didSet { save(showShortcutsTab, "showShortcutsTab") } }
     /// Tab names in the order they appear in the open notch.
     @Published var tabOrder: [String] { didSet { save(tabOrder, "tabOrder") } }
+    /// Apps whose copies the clipboard history never records (added with right-click).
+    @Published var ignoredClipboardApps: [String] { didSet { save(ignoredClipboardApps, "ignoredClipboardApps") } }
+    /// Shortcuts you added in Settings → Keyboard Shortcuts.
+    @Published var customShortcuts: [CustomShortcut] {
+        didSet { UserDefaults.standard.set(try? JSONEncoder().encode(customShortcuts), forKey: "customShortcuts") }
+    }
     @Published var showMirrorTab: Bool { didSet { save(showMirrorTab, "showMirrorTab") } }
     @Published var chargingAlerts: Bool { didSet { save(chargingAlerts, "chargingAlerts") } }
     @Published var deviceAlerts: Bool { didSet { save(deviceAlerts, "deviceAlerts") } }
+    @Published var unlockAnimation: Bool { didSet { save(unlockAnimation, "unlockAnimation") } }
+    @Published var welcomeBack: Bool { didSet { save(welcomeBack, "welcomeBack") } }
     @Published var replaceSystemHUD: Bool { didSet { save(replaceSystemHUD, "replaceSystemHUD") } }
 
     private init() {
@@ -88,9 +96,13 @@ final class AppSettings: ObservableObject {
         showNotesTab = d.object(forKey: "showNotesTab") as? Bool ?? false
         showShortcutsTab = d.object(forKey: "showShortcutsTab") as? Bool ?? false
         tabOrder = d.stringArray(forKey: "tabOrder") ?? []
+        ignoredClipboardApps = d.stringArray(forKey: "ignoredClipboardApps") ?? []
+        customShortcuts = d.data(forKey: "customShortcuts").flatMap { try? JSONDecoder().decode([CustomShortcut].self, from: $0) } ?? []
         showMirrorTab = d.object(forKey: "showMirrorTab") as? Bool ?? true
         chargingAlerts = d.object(forKey: "chargingAlerts") as? Bool ?? true
         deviceAlerts = d.object(forKey: "deviceAlerts") as? Bool ?? true
+        unlockAnimation = d.object(forKey: "unlockAnimation") as? Bool ?? true
+        welcomeBack = d.object(forKey: "welcomeBack") as? Bool ?? true
         replaceSystemHUD = d.object(forKey: "replaceSystemHUD") as? Bool ?? false
     }
 

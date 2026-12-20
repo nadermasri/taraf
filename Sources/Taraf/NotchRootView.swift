@@ -64,6 +64,7 @@ struct NotchRootView: View {
         case .volume: return "volume"
         case .brightness: return "brightness"
         case .device: return "device"
+        case .unlock: return "unlock"
         }
     }
 
@@ -314,6 +315,8 @@ struct ActivityView: View {
         switch activity {
         case .device(let device):
             DeviceCard(device: device)
+        case .unlock(let welcome):
+            UnlockCard(welcome: welcome)
         default:
             HStack(spacing: 0) {
                 leading
@@ -349,7 +352,7 @@ struct ActivityView: View {
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(.yellow)
                 .contentTransition(.symbolEffect(.replace))
-        case .device:
+        case .device, .unlock:
             EmptyView()
         }
     }
@@ -370,7 +373,7 @@ struct ActivityView: View {
             LevelBar(value: muted ? 0 : level, color: np.accent)
         case .brightness(let level):
             LevelBar(value: level, color: .yellow)
-        case .device:
+        case .device, .unlock:
             EmptyView()
         }
     }

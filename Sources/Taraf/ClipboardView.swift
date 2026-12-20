@@ -85,6 +85,22 @@ struct ClipRow: View {
             }
         }
         .help("Click to copy")
+        .contextMenu {
+            Button("Copy") { clipboard.copy(clip) }
+            Button("Remove") { withAnimation(.spring(response: 0.3)) { clipboard.remove(clip) } }
+            if let name = sourceName {
+                Divider()
+                Button("Never Record Copies From \(name)") {
+                    withAnimation(.spring(response: 0.3)) { clipboard.ignoreApp(of: clip) }
+                }
+            }
+        }
+    }
+
+    private var sourceName: String? {
+        guard let id = clip.sourceBundleID,
+              let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) else { return nil }
+        return FileManager.default.displayName(atPath: url.path).replacingOccurrences(of: ".app", with: "")
     }
 
     private var sourceIcon: NSImage? {

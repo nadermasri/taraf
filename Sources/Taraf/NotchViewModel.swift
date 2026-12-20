@@ -87,11 +87,15 @@ final class NotchViewModel: ObservableObject {
         case volume(level: Float, muted: Bool)
         case brightness(level: Float)
         case device(Device)
+        /// The winking face after unlocking, or "Welcome back" after logging in.
+        case unlock(welcome: Bool)
 
         /// AirPods-style cards drop down; everything else uses the side wings.
         var isCard: Bool {
-            if case .device = self { return true }
-            return false
+            switch self {
+            case .device, .unlock: return true
+            default: return false
+            }
         }
     }
 
@@ -140,6 +144,7 @@ final class NotchViewModel: ObservableObject {
     /// Size of the closed notch body: plain, with music "wings", or with a pop-up.
     func collapsedSize(liveActivity: Bool) -> CGSize {
         if let activity {
+            if case .unlock = activity { return CGSize(width: max(notchSize.width + 40, 230), height: notchSize.height + 92) }
             if activity.isCard { return CGSize(width: max(notchSize.width + 150, 380), height: notchSize.height + 70) }
             return CGSize(width: notchSize.width + 2 * Self.hudWingWidth, height: notchSize.height)
         }

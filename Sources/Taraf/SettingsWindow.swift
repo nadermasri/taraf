@@ -8,9 +8,13 @@ final class SettingsWindowController {
     var todos: TodoStore?
     var calendar: CalendarService?
 
-    func show() {
+    /// Which page Settings shows; lets the notch open a specific page.
+    let nav = SettingsNav()
+
+    func show(_ pane: SettingsView.Pane? = nil) {
+        if let pane { nav.pane = pane }
         if window == nil {
-            let host = NSHostingController(rootView: SettingsView(todos: todos ?? TodoStore(preview: []), calendar: calendar ?? CalendarService())
+            let host = NSHostingController(rootView: SettingsView(todos: todos ?? TodoStore(preview: []), calendar: calendar ?? CalendarService(), nav: nav)
                 .environmentObject(AppSettings.shared))
             let w = NSWindow(contentViewController: host)
             w.title = "Taraf Settings"
@@ -28,11 +32,16 @@ final class SettingsWindowController {
     }
 }
 
+final class SettingsNav: ObservableObject {
+    @Published var pane: SettingsView.Pane? = .general
+}
+
 struct SettingsView: View {
     enum Pane: String, CaseIterable, Identifiable {
         case general = "General"
         case appearance = "Appearance"
         case tabs = "Tabs"
+        case shortcuts = "Keyboard Shortcuts"
         case popups = "Pop-ups"
         case calendar = "Calendar"
         case todos = "To-dos"
@@ -46,6 +55,7 @@ struct SettingsView: View {
             case .general: return "gearshape.fill"
             case .appearance: return "paintpalette.fill"
             case .tabs: return "square.grid.2x2.fill"
+            case .shortcuts: return "command"
             case .popups: return "rectangle.topthird.inset.filled"
             case .calendar: return "calendar"
             case .todos: return "checklist"
@@ -59,6 +69,7 @@ struct SettingsView: View {
             case .general: return .gray
             case .appearance: return .pink
             case .tabs: return .blue
+            case .shortcuts: return .indigo
             case .popups: return .orange
             case .calendar: return .red
             case .todos: return .green
@@ -71,11 +82,12 @@ struct SettingsView: View {
     @EnvironmentObject var settings: AppSettings
     @ObservedObject var todos: TodoStore
     @ObservedObject var calendar: CalendarService
-    @State private var pane: Pane? = .general
+    @ObservedObject var nav: SettingsNav
+    private var pane: Pane? { nav.pane }
 
     var body: some View {
         NavigationSplitView {
-            List(selection: $pane) {
+            List(selection: $nav.pane) {
                 ForEach(Pane.allCases) { p in
                     Label {
                         Text(p.rawValue)
@@ -106,6 +118,7 @@ struct SettingsView: View {
                 case .general: GeneralPane()
                 case .appearance: AppearancePane()
                 case .tabs: TabsPane()
+                case .shortcuts: ShortcutsPane()
                 case .popups: PopupsPane()
                 case .calendar: CalendarPane(calendar: calendar)
                 case .todos: TodosPane(todos: todos)
@@ -207,7 +220,25 @@ private struct TabsPane: View {
                     settings.tabOrder = order.map(\.rawValue)
                 }
             } footer: {
-                Text("Drag tabs, or use the arrows, to change their order in the notch. Clipboard history stays in memory only and skips passwords copied from password managers.").footnoteStyle()
+                Text("Drag tabs, or use the arrows, to change their order in the notch. Clipboard history stays in memory only and is cleared when Taraf quits.").footnoteStyle()
+            }
+            Section {
+                LabeledContent("Never recorded") {
+                    Text("Passwords, Keychain Access, 1Password, Bitwarden and other password managers")
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.trailing)
+                }
+                ForEach(settings.ignoredClipboardApps, id: \.self) { id in
+                    HStack {
+                        Text(appName(id))
+                        Spacer()
+                        Button("Record Again") { settings.ignoredClipboardApps.removeAll { $0 == id } }
+                    }
+                }
+            } header: {
+                Text("Clipboard privacy")
+            } footer: {
+                Text("Copies made in a password app, or while a password manager's menu bar pop-up is open, are never recorded. Right-click an item in the Clipboard tab to stop recording another app.").footnoteStyle()
             }
             if !settings.tabOrder.isEmpty {
                 Section {
@@ -241,6 +272,11 @@ private struct TabsPane: View {
                 .toggleStyle(.switch)
                 .disabled(tab == .home)
         }
+    }
+
+    private func appName(_ id: String) -> String {
+        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) else { return id }
+        return FileManager.default.displayName(atPath: url.path).replacingOccurrences(of: ".app", with: "")
     }
 
     private func arrow(_ symbol: String, enabled: Bool, action: @escaping () -> Void) -> some View {
@@ -294,6 +330,17 @@ private struct PopupsPane: View {
             Section {
                 Toggle("Charging and low battery", isOn: $settings.chargingAlerts)
                 Toggle("Headphones connected (AirPods, Beats…)", isOn: $settings.deviceAlerts)
+            }
+            Section {
+                Toggle("Wink when you unlock your Mac", isOn: $settings.unlockAnimation)
+                Toggle("Say “Welcome back” after you log in", isOn: $settings.welcomeBack)
+                if settings.unlockAnimation || settings.welcomeBack {
+                    Button("Preview") { NotchController.previewUnlock?() }
+                }
+            } header: {
+                Text("Unlock")
+            } footer: {
+                Text("A little face winks and turns into a check, whether you unlock with Touch ID, your password or Apple Watch.").footnoteStyle()
             }
             Section {
                 Toggle("Replace the macOS volume & brightness pop-up", isOn: $settings.replaceSystemHUD)

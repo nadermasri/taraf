@@ -44,6 +44,10 @@ final class NotchController {
     let calendar = CalendarService()
     let todos = TodoStore()
     let notes = NotesStore()
+    private let unlock = UnlockWatcher()
+    private let lockFace = LockScreenFace()
+    /// Lets Settings play the animation on demand.
+    static var previewUnlock: (() -> Void)?
     let clipboard = ClipboardStore()
     let mediaKeys = MediaKeyService()
     let bluetooth = BluetoothService()
@@ -108,6 +112,24 @@ final class NotchController {
             self.vm.update(.device(device))
         }
         bluetooth.start()
+
+        unlock.onLock = { [weak self] in
+            guard let self, self.settings.unlockAnimation else { return }
+            self.lockFace.locked(screen: Self.notchScreen(), notchSize: self.vm.notchSize)
+        }
+        unlock.onUnlock = { [weak self] in
+            guard let self, self.settings.unlockAnimation else { return }
+            // Already winking on the lock screen? Then the notch doesn't need to.
+            if self.lockFace.unlocked() { return }
+            guard !self.vm.isExpanded else { return }
+            self.vm.show(.unlock(welcome: false), for: 2.1)
+        }
+        unlock.onLogin = { [weak self] in
+            guard let self, self.settings.welcomeBack, !self.vm.isExpanded else { return }
+            self.vm.show(.unlock(welcome: true), for: 3.2)
+        }
+        unlock.start()
+        Self.previewUnlock = { [weak self] in self?.vm.show(.unlock(welcome: false), for: 2.1) }
 
         // Turn the volume/brightness takeover on or off when the setting changes.
         settingsObserver = settings.$replaceSystemHUD.dropFirst().sink { [weak self] on in

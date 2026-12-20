@@ -1,7 +1,8 @@
 import AppKit
 
-/// Remembers recent text you copied. Kept in memory only, and skips anything a
-/// password manager marks as secret.
+/// Remembers recent text you copied. Kept in memory only. Never records passwords:
+/// it skips copies marked as secret, copies made in a password app, and copies made
+/// while a password manager's pop-up (like the Passwords menu bar icon) is open.
 final class ClipboardStore: ObservableObject {
     struct Clip: Identifiable, Equatable {
         let id = UUID()
@@ -26,17 +27,53 @@ final class ClipboardStore: ObservableObject {
         .init("com.agilebits.onepassword"),
     ]
 
+    /// Password apps. Anything copied while one of these is in front, or while one
+    /// has a pop-up open, is never recorded. Matched by the start of the app's ID.
+    static let passwordApps = [
+        "com.apple.Passwords",            // Passwords app and its menu bar icon
+        "com.apple.keychainaccess",
+        "com.1password", "com.agilebits", // 1Password
+        "com.bitwarden",
+        "com.dashlane",
+        "com.lastpass",
+        "com.callpod.keeper", "com.keepersecurity",
+        "in.sinew.enpass",
+        "org.keepassxc",
+        "com.markmcguill.strongbox",
+        "me.proton.pass", "ch.protonmail.pass",
+        "com.nordpass",
+        "com.siber.roboform",
+    ]
+
+    /// When a password manager pop-up was last seen on screen.
+    private var passwordPopupSeen = Date.distantPast
+    private var tick = 0
+
     init() {
         lastChange = pasteboard.changeCount
-        timer = Timer.scheduledTimer(withTimeInterval: 0.6, repeats: true) { [weak self] _ in
+        timer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
             self?.check()
         }
     }
 
     private func check() {
+        guard settings.showClipboardTab else {
+            lastChange = pasteboard.changeCount
+            return
+        }
+        // Look for password pop-ups a few times a second, so one that closes as you
+        // click Copy is still caught.
+        tick += 1
+        if tick % 2 == 0, Self.passwordPopupOnScreen() { passwordPopupSeen = Date() }
+
         guard pasteboard.changeCount != lastChange else { return }
         lastChange = pasteboard.changeCount
-        guard settings.showClipboardTab else { return }
+
+        let front = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+        if Self.passwordPopupOnScreen() { passwordPopupSeen = Date() }
+        guard !Self.isPasswordApp(front),
+              !settings.ignoredClipboardApps.contains(front ?? ""),
+              Date().timeIntervalSince(passwordPopupSeen) > 1.5 else { return }
 
         let types = Set(pasteboard.types ?? [])
         guard types.isDisjoint(with: Self.secretTypes),
@@ -44,9 +81,35 @@ final class ClipboardStore: ObservableObject {
               !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
 
         items.removeAll { $0.text == text }
-        items.insert(Clip(text: text, date: Date(),
-                          sourceBundleID: NSWorkspace.shared.frontmostApplication?.bundleIdentifier), at: 0)
+        items.insert(Clip(text: text, date: Date(), sourceBundleID: front), at: 0)
         if items.count > maxItems { items.removeLast(items.count - maxItems) }
+    }
+
+    static func isPasswordApp(_ bundleID: String?) -> Bool {
+        guard let id = bundleID?.lowercased() else { return false }
+        return passwordApps.contains { id.hasPrefix($0.lowercased()) }
+    }
+
+    /// True when a password manager shows a pop-up or panel above normal windows,
+    /// like the Passwords menu bar icon or 1Password's quick access.
+    private static func passwordPopupOnScreen() -> Bool {
+        let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+        for w in list {
+            guard let layer = w[kCGWindowLayer as String] as? Int, layer > 0,
+                  let pid = w[kCGWindowOwnerPID as String] as? pid_t else { continue }
+            // A menu bar icon is always there; only an open pop-up counts.
+            if let b = w[kCGWindowBounds as String] as? [String: Double],
+               (b["Y"] ?? 0) < 1, (b["Height"] ?? 0) <= 45 { continue }
+            if isPasswordApp(NSRunningApplication(processIdentifier: pid)?.bundleIdentifier) { return true }
+        }
+        return false
+    }
+
+    /// Stops recording copies from this clip's app (right-click → Never Record From…).
+    func ignoreApp(of clip: Clip) {
+        guard let id = clip.sourceBundleID, !settings.ignoredClipboardApps.contains(id) else { return }
+        settings.ignoredClipboardApps.append(id)
+        items.removeAll { $0.sourceBundleID == id }
     }
 
     /// Sample history (README screenshots).
