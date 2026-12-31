@@ -69,6 +69,8 @@ final class AppSettings: ObservableObject {
     @Published var deviceAlerts: Bool { didSet { save(deviceAlerts, "deviceAlerts") } }
     @Published var unlockAnimation: Bool { didSet { save(unlockAnimation, "unlockAnimation") } }
     @Published var welcomeBack: Bool { didSet { save(welcomeBack, "welcomeBack") } }
+    /// Show volume and brightness in the notch even when macOS shows its own pop-up.
+    @Published var hudAlongsideSystem: Bool { didSet { save(hudAlongsideSystem, "hudAlongsideSystem") } }
     @Published var replaceSystemHUD: Bool { didSet { save(replaceSystemHUD, "replaceSystemHUD") } }
 
     private init() {
@@ -103,6 +105,7 @@ final class AppSettings: ObservableObject {
         deviceAlerts = d.object(forKey: "deviceAlerts") as? Bool ?? true
         unlockAnimation = d.object(forKey: "unlockAnimation") as? Bool ?? true
         welcomeBack = d.object(forKey: "welcomeBack") as? Bool ?? true
+        hudAlongsideSystem = d.object(forKey: "hudAlongsideSystem") as? Bool ?? true
         replaceSystemHUD = d.object(forKey: "replaceSystemHUD") as? Bool ?? false
     }
 

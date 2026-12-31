@@ -2,45 +2,37 @@ import AppKit
 import AudioToolbox
 import CoreAudio
 
-/// Replaces the macOS volume and brightness pop-up with one in the notch.
+/// Shows volume and brightness in the notch.
 ///
-/// It listens for the volume/brightness/mute keys with an event tap, which needs
-/// Accessibility permission, swallows them, changes the value itself and tells
-/// the notch to show its own HUD.
+/// Works without any permission: volume changes come from CoreAudio, brightness keys from
+/// `BrightnessKeys`. Hiding the macOS pop-up would mean intercepting the keys, which since
+/// macOS 27.3 needs "System & App Protection Override" (access to all your data), so Taraf
+/// never asks for that. If someone allowed Accessibility in an earlier version, it still
+/// takes over the keys so only the notch's pop-up shows.
 final class MediaKeyService {
     var onVolume: ((Float, Bool) -> Void)?
     var onBrightness: ((Float) -> Void)?
 
     private var tap: CFMachPort?
     private var source: CFRunLoopSource?
-    private var permissionTimer: Timer?
     private let volumeWatcher = VolumeWatcher()
+    private let brightnessKeys = BrightnessKeys()
 
-    var isTrusted: Bool { AXIsProcessTrusted() }
-
-    /// Starts if allowed; otherwise asks for Accessibility and starts once granted.
-    func enable(prompt: Bool) {
+    /// `alongside`: also show when macOS shows its own pop-up.
+    func enable(alongside: Bool) {
+        disable()
+        volumeWatcher.showAlongsideSystem = alongside
         volumeWatcher.start { [weak self] level, muted in self?.onVolume?(level, muted) }
         if AXIsProcessTrusted() {
             installTap()
-            return
-        }
-        if prompt {
-            let opts = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
-            _ = AXIsProcessTrustedWithOptions(opts)
-        }
-        permissionTimer?.invalidate()
-        permissionTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] t in
-            guard AXIsProcessTrusted() else { return }
-            t.invalidate()
-            self?.installTap()
+        } else if alongside {
+            brightnessKeys.start { [weak self] level in self?.onBrightness?(level) }
         }
     }
 
     func disable() {
         volumeWatcher.stop()
-        permissionTimer?.invalidate()
-        permissionTimer = nil
+        brightnessKeys.stop()
         if let tap { CGEvent.tapEnable(tap: tap, enable: false) }
         if let source { CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes) }
         tap = nil
@@ -162,6 +154,7 @@ final class VolumeWatcher {
     private var last: (level: Float, muted: Bool)?
     private var onChange: ((Float, Bool) -> Void)?
     private var running = false
+    var showAlongsideSystem = false
 
     private var defaultDeviceAddress = AudioObjectPropertyAddress(
         mSelector: kAudioHardwarePropertyDefaultOutputDevice,
@@ -229,7 +222,11 @@ final class VolumeWatcher {
         let now = (level: Volume.level, muted: Volume.muted)
         defer { last = now }
         guard let last, abs(now.level - last.level) > 0.001 || now.muted != last.muted else { return }
-        // Headphone buttons make macOS show its own pop-up, which apps can't hide.
+        if showAlongsideSystem {
+            onChange?(now.level, now.muted)
+            return
+        }
+        // Volume keys and headphone buttons make macOS show its own pop-up, which apps can't hide.
         // Give it a moment to appear, and only show Taraf's if macOS didn't, so
         // there is never a double pop-up.
         pending?.cancel()

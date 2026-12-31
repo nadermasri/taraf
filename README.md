@@ -54,7 +54,7 @@ Turn both on in **Settings → Tabs**.
 | Volume & brightness | Charging | Headphones |
 |:---:|:---:|:---:|
 | <img src="docs/images/volume.png" width="280" alt="Volume HUD"> | <img src="docs/images/charging.png" width="280" alt="Charging"> | <img src="docs/images/airpods.png" width="280" alt="AirPods connected"> |
-| Replaces the macOS pop-up (optional) | Plugged in, unplugged, low battery | AirPods & Beats with battery levels |
+| Shown in the notch (optional, no permission needed) | Plugged in, unplugged, low battery | AirPods & Beats with battery levels |
 
 **Unlock wink**: a little face waits under the notch on the lock screen, then winks and turns into a check the moment you unlock. Right after you log in, it says "Welcome back".
 
@@ -92,7 +92,6 @@ A short welcome guide walks you through these on first launch. All are optional,
 | Reminders | Syncing your to-dos with the Reminders app | You click **Sync with Reminders** |
 | Camera | The Mirror tab | You open the Mirror tab |
 | Bluetooth | Noticing when headphones connect | Taraf first starts |
-| Accessibility | Taking over the volume & brightness keys | You turn on the volume & brightness pop-up |
 
 ## Using Taraf
 

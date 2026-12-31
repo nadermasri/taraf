@@ -101,7 +101,7 @@ final class NotchController {
 
         mediaKeys.onVolume = { [weak self] level, muted in self?.vm.show(.volume(level: level, muted: muted)) }
         mediaKeys.onBrightness = { [weak self] level in self?.vm.show(.brightness(level: level)) }
-        if settings.replaceSystemHUD { mediaKeys.enable(prompt: false) }
+        if settings.replaceSystemHUD { mediaKeys.enable(alongside: settings.hudAlongsideSystem) }
 
         bluetooth.onDevice = { [weak self] device in
             guard let self, self.settings.deviceAlerts else { return }
@@ -131,9 +131,9 @@ final class NotchController {
         unlock.start()
         Self.previewUnlock = { [weak self] in self?.vm.show(.unlock(welcome: false), for: 2.1) }
 
-        // Turn the volume/brightness takeover on or off when the setting changes.
-        settingsObserver = settings.$replaceSystemHUD.dropFirst().sink { [weak self] on in
-            if on { self?.mediaKeys.enable(prompt: true) } else { self?.mediaKeys.disable() }
+        // Follow the volume/brightness settings when they change.
+        settingsObserver = settings.$replaceSystemHUD.combineLatest(settings.$hudAlongsideSystem).dropFirst().sink { [weak self] on, alongside in
+            if on { self?.mediaKeys.enable(alongside: alongside) } else { self?.mediaKeys.disable() }
         }
     }
 

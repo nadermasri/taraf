@@ -343,9 +343,12 @@ private struct PopupsPane: View {
                 Text("A little face winks and turns into a check, whether you unlock with Touch ID, your password or Apple Watch.").footnoteStyle()
             }
             Section {
-                Toggle("Replace the macOS volume & brightness pop-up", isOn: $settings.replaceSystemHUD)
+                Toggle("Show volume & brightness in the notch", isOn: $settings.replaceSystemHUD)
+                if settings.replaceSystemHUD {
+                    Toggle("Include the volume & brightness keys", isOn: $settings.hudAlongsideSystem)
+                }
             } footer: {
-                Text("Needs Accessibility permission, so Taraf can see the volume and brightness keys. macOS will ask the first time.").footnoteStyle()
+                Text("macOS also shows its own pop-up for the keys. Apps can't hide it without access to all your data, so Taraf doesn't ask. Turn off the second option if you don't want to see both.").footnoteStyle()
             }
         }
     }

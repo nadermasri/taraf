@@ -57,8 +57,10 @@ final class TodoStore: ObservableObject {
     // MARK: Access
 
     func requestAccess() {
+        let restoreWindow = WindowFocus.holdDuringPrompt()
         store.requestFullAccessToReminders { [weak self] _, _ in
             DispatchQueue.main.async {
+                restoreWindow()
                 self?.updateAccess()
                 self?.reload()
             }

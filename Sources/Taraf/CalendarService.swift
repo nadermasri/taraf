@@ -99,8 +99,10 @@ final class CalendarService: ObservableObject {
     }
 
     func requestAccess() {
+        let restoreWindow = WindowFocus.holdDuringPrompt()
         store.requestFullAccessToEvents { [weak self] _, _ in
             DispatchQueue.main.async {
+                restoreWindow()
                 self?.refreshAccess()
                 self?.reload()
             }

@@ -23,8 +23,14 @@ final class OnboardingWindowController {
             w.isMovableByWindowBackground = true
             w.isReleasedWhenClosed = false
             w.center()
+            // Back to a menu bar app when the guide closes, however it's closed.
+            NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: w, queue: .main) { _ in
+                NSApp.setActivationPolicy(.accessory)
+            }
             window = w
         }
+        // A Dock icon while the guide is open, so it's easy to get back to.
+        NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
         window?.makeKeyAndOrderFront(nil)
     }
@@ -143,11 +149,6 @@ struct OnboardingView: View {
                           detail: "Your to-dos sync with the Reminders app and your iPhone.",
                           granted: todos.access == .granted,
                           action: todos.access == .denied ? todos.openPrivacySettings : todos.requestAccess)
-
-            PermissionRow(icon: "speaker.wave.2.fill", title: "Volume & brightness keys",
-                          detail: "Show volume and brightness in the notch instead of the macOS pop-up. Needs Accessibility.",
-                          granted: settings.replaceSystemHUD && AXIsProcessTrusted(),
-                          action: { settings.replaceSystemHUD = true })
 
             HStack(spacing: 14) {
                 Image(systemName: "power")
