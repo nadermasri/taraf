@@ -80,26 +80,7 @@ brew install --cask nadermasri/taraf/taraf
 
 1. Download **Taraf-x.y.z.zip** from the [latest release](https://github.com/nadermasri/taraf/releases/latest).
 2. Unzip it and drag **Taraf** into your **Applications** folder.
-3. Open it (see the next section the first time).
-
-### First launch
-
-Taraf is free and open source and isn't yet notarized by Apple, so the first time you open it, macOS shows **"Apple could not verify Taraf…"**. To open it:
-
-1. Click **Done** on that message.
-2. Open **System Settings → Privacy & Security**.
-3. Scroll down to Security and click **Open Anyway** next to Taraf, then confirm.
-
-You only do this once. Updates install from inside the app and open normally.
-
-<details>
-<summary>Prefer the Terminal?</summary>
-
-```bash
-xattr -dr com.apple.quarantine /Applications/Taraf.app
-```
-
-</details>
+3. Open it. Taraf is signed and notarized by Apple, so it opens like any other app.
 
 ### Permissions
 
